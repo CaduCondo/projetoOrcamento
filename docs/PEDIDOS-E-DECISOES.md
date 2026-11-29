@@ -325,3 +325,10 @@ Origem: achados da primeira varredura ZAP (§5.34).
 - **Limite:** `frame-ancestors` (proteção contra clickjacking) não vale em `<meta>`; segue ignorado no ZAP com justificativa.
 - **Ligada na produção em 29/11/2026**, depois do dono conferir o `/dev/` no celular (login, lançar, foto, importar PDF e Buscar do banco funcionando com a política). `CSP_PROD = True` no `build.py`.
 
+### 5.37 Tela Ano: tocar no nome da categoria abre a janela com todas as opções (issue #83)
+Pedido do dono (olhando a tela Ano com categorias zeradas): poder **excluir** essas categorias e talvez **mudar o nome** ali mesmo, e ao clicar na categoria ver **todas as opções** do que dá para fazer com ela.
+- O nome da categoria na tela Ano passa a ser tocável e abre **a mesma janela da página Categorias**: nome, dia, fixa, ícone e cor, **Mesclar**, **Virar lançamento** e **Excluir** (com confirmação). Em modo somente leitura (administrador vendo outra pessoa) nada abre. A dica dos últimos 6 meses ao passar o mouse e o arrastar de linhas continuam.
+- **Categorias sem nenhum valor no ano aparecem esmaecidas** (e o texto de ajuda da tela explica o clique), para achar rápido as que dá para arrumar ou excluir.
+- **Ajuste de celular achado pelo teste:** no celular o botão **Excluir** da janela da categoria ficava cortado embaixo. A área rolável das janelas passou a usar o espaço que sobra (`90vh - 170px`), o vão em branco sem erro sumiu e os três botões ficam numa linha com rótulos curtos (Mesclar · Virar lançamento · Excluir), à vista numa tela de 740 px. No computador os rótulos continuam completos.
+- Testes: `e2e/features/13-ano.feature` (6 cenários, inclusive celular de 375 px), `tests/smoke-admin.test.js` (modo leitura e esmaecimento); mutações: tirar o clique e tirar o esmaecimento reprovam.
+

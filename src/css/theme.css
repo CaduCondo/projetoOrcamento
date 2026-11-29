@@ -230,7 +230,7 @@ dialog[open]{animation:pop .22s ease-out}
   dialog[open]{animation:sheet .26s cubic-bezier(.2,.8,.2,1)}
   dialog .dh{position:relative;padding-top:22px}
   dialog .dh::before{content:"";position:absolute;top:8px;left:50%;width:40px;height:4px;border-radius:4px;background:var(--line2);transform:translateX(-50%)}
-  .db{max-height:64vh}
+  .db{max-height:calc(90vh - 170px)}     /* o corpo da janela usa o espaço que sobra entre o topo e o rodapé (antes 64vh cortava o último botão, ex.: Excluir) */
   .login{margin:6vh 14px;padding:26px 20px}
 }
 @keyframes sheet{from{transform:translateY(40px);opacity:.4}to{transform:none;opacity:1}}
@@ -359,3 +359,20 @@ body.touring{overflow:hidden}
 .cfvd>summary::-webkit-details-marker{display:none}
 .cfvd>summary::after{content:'▾';margin-left:auto;color:var(--mut)}
 .cfvd[open]>summary::after{content:'▴'}
+
+/* tela Ano: o nome da categoria é tocável (abre a janela da categoria: renomear, dia, mesclar, virar lançamento, excluir) */
+.grid td.catlink{cursor:pointer}
+.grid td.catlink:hover{color:var(--acc-b,#22d3ee);text-decoration:underline dotted;text-underline-offset:4px}
+.grid td.catlink:focus-visible{outline:2px solid var(--acc,#8b6cff);outline-offset:-2px}
+.grid td.zerada{color:var(--mut)}                                  /* sem valor no ano: esmaecida, fácil de achar para arrumar ou excluir */
+.grid td.zerada:hover{color:var(--acc-b,#22d3ee)}
+
+/* celular: a janela da categoria cabe melhor (Mesclar, Virar lançamento e Excluir ficam à vista sem rolar tanto) */
+@media(max-width:700px){
+  #cf .err:empty{display:none}                                   /* sem mensagem de erro, sem o vão em branco */
+  #cf .cfx{display:flex;flex-wrap:wrap;align-items:stretch;gap:8px;margin-top:6px;padding-top:10px}
+  #cf .cfx .btn{flex:1 1 0;min-width:0;justify-content:center;text-align:center;padding-left:8px;padding-right:8px}
+  #cf .cfx .lg{display:none}                                      /* rótulos curtos no celular: Mesclar · Virar lançamento · Excluir (o texto longo fica na dica e no computador) */
+  #cf .note{margin:8px 0}
+}
+

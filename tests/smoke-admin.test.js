@@ -309,3 +309,27 @@ test('porteiro respondeu 429 (muitos pedidos): o app mostra a mensagem do portei
   adm.close();
 });
 
+test('tela Ano em modo leitura (administrador vendo outra pessoa): tocar no nome da categoria não abre a janela de edição', async () => {
+  const { adm } = await cenario();
+  adm.click('[data-adm="abrir"]'); await adm.waitFor(() => adm.$$('.urow').length === 2, 3000, 'lista');
+  adm.click('[data-adm-user="uid1"]'); await adm.waitFor(() => adm.ev('readOnly') === true, 3000, 'leitura');
+  adm.click('[data-tab="ano"]');
+  const nome = adm.$('table.ano td.catlink[data-cedit]');
+  assert.ok(nome, 'o nome da categoria é tocável na tela Ano');
+  adm.click(nome);
+  assert.ok(!adm.$('#dlg3').hasAttribute('open'), 'em modo leitura nada abre (não dá para alterar a categoria)');
+  adm.close();
+});
+
+test('tela Ano: categoria sem valor no ano fica esmaecida e categoria com valor não', async () => {
+  const { adm } = await cenario();
+  adm.click('[data-tab="mes"]');
+  const y = adm.ev('selY'), m = adm.ev('selM'), c = adm.ev("S.cats.find(c=>c.nome==='Mercado').id");
+  adm.click(`[data-open="${c}|${y}|${m}"]`); adm.type('#nv', '1000'); adm.type('#nd', 'compra'); adm.click('[data-add]'); adm.click('[data-close]');
+  adm.click('[data-tab="ano"]');
+  const linha = nome => adm.$$('table.ano td.catlink').find(td => td.textContent.trim() === nome);
+  assert.ok(linha('Mercado') && !linha('Mercado').classList.contains('zerada'), 'Mercado tem valor: normal');
+  assert.ok(linha('Lazer') && linha('Lazer').classList.contains('zerada'), 'Lazer não tem valor no ano: esmaecida');
+  adm.close();
+});
+
