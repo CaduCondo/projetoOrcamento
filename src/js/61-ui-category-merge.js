@@ -14,7 +14,7 @@ const MergeDialog={
       ex=`<br>${l.length} lançamento(s) dentro de “<b>${esc(b.nome)}</b>”${mostra.length?', por exemplo:':'.'}<ul style="margin:6px 0 0 18px;padding:0">${mostra.map(i=>`<li>${esc(MESES[i.m].toLowerCase())}/${i.y}: ${esc(i.d)} — ${R$(i.v)}</li>`).join('')}${l.length>mostra.length?`<li>…e mais ${l.length-mostra.length}</li>`:''}</ul>`}
     dlg2.querySelector('#mgsum').innerHTML=`“<b>${esc(a.nome)}</b>” → “<b>${esc(b.nome)}</b>”${ex}`;dlg2.querySelector('#mgok').disabled=false},
   confirm(){if(!this.dst)return;const a=catById(this.src),b=catById(this.dst);
-    if(this.modo==='virar'){let n;try{n=virarLancamento(this.src,this.dst)}catch(e){return alert(e.message)}
+    if(this.modo==='virar'){let n;try{n=virarLancamento(this.src,this.dst)}catch(e){return avisar(e.message)}
       save();dlg2.close();render();snackbar(`“${a.nome}” agora é lançamento de “${b.nome}” (${n} lançamento${n===1?'':'s'}).`);return}
     mergeCat(this.src,this.dst);save();dlg2.close();render()}
 };

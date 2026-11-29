@@ -2,10 +2,12 @@
 
 /* ---- ações usadas pelos eventos ---- */
 const hideTip=()=>{tip.style.display='none'};
-function addYear(){const def=Math.max(...S.anos)+1,v=parseInt(prompt('Qual ano deseja adicionar?',def));
-  if(v>=1990&&v<=2100){if(!S.anos.includes(v)){S.anos.push(v);S.anos.sort((a,b)=>a-b);save()}selY=v;selM=0;render()}}
-function confirmDeleteCat(id){const c=catById(id),nl=catStats()[id]?.n||0;
-  if(confirm(nl?`Excluir “${c.nome}” e os ${nl} lançamentos dela (em todos os anos)? Para juntar com outra categoria, use Mesclar.`:`Excluir “${c.nome}”?`)){deleteCat(id);save();render()}}
+async function addYear(){const def=Math.max(...S.anos)+1,t=await askText('Adicionar outro ano','Qual ano deseja adicionar?',String(def));
+  if(t==null)return;const v=parseInt(t);
+  if(!(v>=1990&&v<=2100))return avisar('Digite um ano entre 1990 e 2100.');
+  if(!S.anos.includes(v)){S.anos.push(v);S.anos.sort((a,b)=>a-b);save()}selY=v;selM=0;render()}
+async function confirmDeleteCat(id){const c=catById(id),nl=catStats()[id]?.n||0;
+  if(await confirmAsync(nl?`Excluir “${c.nome}” e os ${nl} lançamentos dela (em todos os anos)? Para juntar com outra categoria, use Mesclar.`:`Excluir “${c.nome}”?`,'Excluir','Cancelar','Excluir categoria')){deleteCat(id);save();render()}}
 function exportBackup(){download(`orcamento-backup-${new Date().toISOString().slice(0,10)}.json`,JSON.stringify(S,null,1),'application/json')}
 function exportCsv(){download(`meu-orcamento-${new Date().toISOString().slice(0,10)}.csv`,csvFileText(S),'text/csv;charset=utf-8')}
 /* carrega um CSV do Meu Orçamento: substitui tudo ou junta os anos do arquivo */
@@ -15,14 +17,14 @@ async function importCsvFile(file,input){
       opcoes:[{id:'substituir',label:'Substituir todos os meus dados pelos do arquivo',cls:''},{id:'juntar',label:'Juntar: os anos do arquivo substituem os mesmos anos daqui',cls:'sec'},{id:'',label:'Cancelar',cls:'dan'}]});
     if(ch==='substituir'){S=state;initSelection();if(backend.store instanceof DeviceStore)backend.store.fileSynced=true;save();render();snackbar('Arquivo carregado.')}
     else if(ch==='juntar'){applyImport({anos:state.anos,saldoIni:state.saldoIni,cats:state.cats,data:state.data});save();render();snackbar('Anos do arquivo juntados aos seus dados.')}
-  }catch(e){alert(e.message)}finally{input.value=''}}
-function mergeImport(o){const clash=importClashYears(o);
-  if(clash.length&&!confirm(`Os anos ${clash.join(', ')} já têm lançamentos e serão SUBSTITUÍDOS pelos do arquivo. Continuar?`))return;
-  applyImport(o);save();render();alert(`Importado: anos ${o.anos.join(', ')}.`)}
+  }catch(e){await avisar(e.message)}finally{input.value=''}}
+async function mergeImport(o){const clash=importClashYears(o);
+  if(clash.length&&!await confirmAsync(`Os anos ${clash.join(', ')} já têm lançamentos e serão SUBSTITUÍDOS pelos do arquivo. Continuar?`,'Substituir','Cancelar','Substituir anos'))return;
+  applyImport(o);save();render();snackbar(`Importado: anos ${o.anos.join(', ')}.`)}
 /* backup (.json) ou arquivo de anos anteriores: substituir tudo ou juntar os anos do arquivo */
 async function importJsonFile(file,input){
   try{let o;try{o=JSON.parse(await file.text())}catch{o=null}
-    if(!o||!o.cats||!o.data)return alert('Este arquivo .json não é um backup do Meu Orçamento.');
+    if(!o||!o.cats||!o.data)return avisar('Este arquivo .json não é um backup do Meu Orçamento.');
     const anos=o.anos||[...new Set(Object.keys(o.data).map(k=>parseKey(k).y))].sort(),clash=importClashYears({...o,anos});
     const ch=await askChoice({titulo:'Carregar este backup',texto:`<p>O arquivo tem dados de <b>${anos.join(', ')||'—'}</b>.</p>${clash.length?`<p class="hint">Se juntar: ${clash.join(', ')} já têm lançamentos aqui e serão substituídos pelos do arquivo.</p>`:''}`,
       opcoes:[{id:'substituir',label:'Substituir todos os meus dados pelos do arquivo',cls:''},{id:'juntar',label:'Juntar: os anos do arquivo substituem os mesmos anos daqui',cls:'sec'},{id:'',label:'Cancelar',cls:'dan'}]});
@@ -86,8 +88,8 @@ app.addEventListener('click',e=>{const t=e.target;let b;
   else if(t.closest('[data-import]'))ImportDialog.open()
   else if(t.closest('[data-bank]'))BankDialog.open()
   else if(t.closest('[data-reset]'))zerarDados()
-  else if(b=t.closest('[data-errdel]')){backend.deleteError(b.dataset.errdel).then(fillErrors).catch(e=>alert(e.message))}
-  else if(t.closest('[data-errclear]')){if(confirm('Apagar todos os registros de erro?'))backend.listErrors().then(l=>Promise.all(l.map(e=>backend.deleteError(e.id)))).then(fillErrors).catch(e=>alert(e.message))}
+  else if(b=t.closest('[data-errdel]')){backend.deleteError(b.dataset.errdel).then(fillErrors).catch(e=>avisar(e.message))}
+  else if(t.closest('[data-errclear]')){confirmAsync('Apagar todos os registros de erro?','Apagar tudo','Cancelar','Apagar registros').then(ok=>{if(ok)backend.listErrors().then(l=>Promise.all(l.map(e=>backend.deleteError(e.id)))).then(fillErrors).catch(e=>avisar(e.message))})}
   else if(b=t.closest('[data-usecat]'))UseCategoryDialog.open(b.dataset.usecat)
   else if(b=t.closest('[data-cedit]'))CategoryDialog.openEdit(b.dataset.cedit)
   else if(b=t.closest('[data-cdel]'))confirmDeleteCat(b.dataset.cdel)
@@ -113,5 +115,5 @@ app.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.m
 /* só fora da produção: volta a conta ao começo (digitar APAGAR evita clique sem querer) */
 async function zerarDados(){if(ENV==='prod'||readOnly)return;
   const v=await askText('Zerar todos os dados?','Isto apaga tudo desta conta de teste. Digite APAGAR para confirmar','');
-  if(v!=='APAGAR')return v&&alert('Nada foi apagado: era preciso digitar APAGAR.');
+  if(v!=='APAGAR')return v&&avisar('Nada foi apagado: era preciso digitar APAGAR.');
   S=blank();initSelection();save();render();snackbar('Dados zerados. A conta voltou ao começo.')}

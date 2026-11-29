@@ -57,6 +57,8 @@ def build(env, out, vendor=True):
             return f.read()
     html = read('src/index.html')
     js = '\n'.join(read(p) for p in sorted(glob.glob('src/js/*.js')))
+    # carimbo da versão (commit) para o CI conferir, depois de publicar, que o site no ar é exatamente o que foi testado
+    html = html.replace('/*VERSAO*/', os.environ.get('BUILD_SHA', 'local'))
     html = html.replace('/*CSS*/', '\n'.join(read(p) for p in sorted(glob.glob('src/css/*.css'))))   # styles.css e depois theme.css
     html = html.replace('/*CHARTJS*/', (read('src/vendor/chart.js') if vendor else '').replace('</script>', '<\\/script>'))
     # leitor de PDF (importar fatura/extrato; pdf.js em módulo ES, build "legacy" para navegadores mais antigos): vai como texto e só é executado quando a pessoa usa a importação

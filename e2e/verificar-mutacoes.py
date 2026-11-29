@@ -9,6 +9,11 @@ SHELL = sys.platform == 'win32'
 
 # (arquivo, trecho original, trecho estragado, parte do nome do cenário que TEM que reprovar)
 MUTACOES = [
+    ('src/js/41-ui-shell.js', '  devolverRolagem(rol);\n', '', 'mesmo ponto da rolagem'),
+    ('src/js/50-view-month.js', '<td class="catlink" data-cedit="${c.id}" data-tipcat', '<td class="catlink" data-tipcat', 'Na tela Mês tocar no nome'),
+    ('src/js/51-view-year.js', 'data-cedit="${c.id}"', 'data-cedit="${c.id}" data-tipcat="${c.id}|${y}|0"', 'Na tela Ano o nome da categoria não mostra balão'),
+    ('src/js/70-events.js', "confirmAsync(nl?`Excluir “${c.nome}”", "confirm(nl?`Excluir “${c.nome}”", 'Excluir uma categoria zerada'),
+    ('src/js/70-events.js', "confirmAsync(nl?`Excluir “${c.nome}”", "confirm(nl?`Excluir “${c.nome}”", 'Excluir a categoria'),
     ('src/js/52-dialog-cell.js', 'if(!await confirmAsync(`Apagar ', 'if(false&&!await confirmAsync(`Apagar ', 'Apagar um item pede confirmação'),
     ('src/js/29-model-carteira.js', 'c.valor=Math.round((c.valor+delta)*100)/100', 'c.valor=Math.round((c.valor-delta)*100)/100', 'Carteira'),
     ('src/js/50-view-month.js', "sobra=MT('receber',y,m,'prev')-MT('pagar',y,m,'prev')", "sobra=MT('receber',y,m,'prev')-MT('pagar',y,m,'prev')+acum(y,m,'prev')", 'resumo do mês calcula'),
@@ -45,6 +50,8 @@ MUTACOES = [
     ('src/index.html', '<meta charset="utf-8">', '<meta charset="utf-8"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter">', 'fontes vêm do próprio site'),
     ('src/js/66-ui-import.js', 'if(i.hasEOL){L.push(', 'if(false){L.push(', 'leitor de PDF preserva a ordem'),
     ('build.py', 'scripts = ["\'self\'"] + hashes + [\'blob:\']', 'scripts = ["\'self\'", "\'unsafe-inline\'"] + [\'blob:\']', 'política de conteúdo bloqueia código'),
+    ('src/js/51-view-year.js', 'class="catlink${s?\'\':\' zerada\'}" data-cedit="${c.id}"', 'class="catlink${s?\'\':\' zerada\'}"', 'Categorias pela tela Ano'),
+    ('src/js/51-view-year.js', "${s?'':' zerada'}", "", 'esmaecidas'),
     # ---- E2E da NUVEM (emuladores do Firebase). Mexem também em firestore.rules: o emulador lê as regras ao subir. ----
     ('src/js/34-firestore-store.js', 'await batch.commit();this.snap=cur;return n}', 'this.snap=cur;return n}', 'nuvem:Criar conta, lançar'),
     ('firestore.rules', 'allow read: if isOwner(uid) || isAdmin();', 'allow read: if true;', 'nuvem:Uma pessoa não lê nem altera'),

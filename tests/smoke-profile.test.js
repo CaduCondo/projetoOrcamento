@@ -225,7 +225,7 @@ test('Ajustes: baixar CSV e carregar de volta (substituir ou juntar)', async () 
   assert.ok(JSON.stringify(app.ev('S.data')).includes('"um"'));
   app.click('[data-tab="aj"]');
   app.click('[data-import]'); app.chooseFile('#imfile', 'isto não é um arquivo nosso');
-  await app.sleep(50);                                               // alert() do teste não faz nada; o app não pode quebrar
+  await app.waitFor(() => app.$('.imfail'), 2000, 'explica na própria tela que não conseguiu ler');   // mensagem na tela, sem janela do navegador
   assert.ok(JSON.stringify(app.ev('S.data')).includes('"um"'), 'arquivo errado não mexe nos dados');
   assert.deepEqual(app.dom.errors || [], []);
   app.close();

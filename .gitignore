@@ -31,3 +31,6 @@ playwright-report-nuvem/
 firestore-debug.log
 ui-debug.log
 firebase-debug.log
+
+test-results-publicado/
+e2e/resultado-publicado.json

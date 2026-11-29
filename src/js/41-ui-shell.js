@@ -17,12 +17,19 @@ function userMenu(){const p=myProfile(),nome=esc(p?profileLabel(p,user):user),so
     <hr>
     <button type="button" role="menuitem" class="sair" data-logout><span class="mi" aria-hidden="true">🚪</span><span class="mt">Sair</span></button>
    </div></div>`}
-function render(){chrome();destroyCharts();tip.style.display='none';const a=document.getElementById('app');
+/* refazer a tela (depois de excluir, mesclar, salvar...) NÃO pode jogar a pessoa de volta para o topo: guarda e devolve a rolagem da página
+   e das tabelas com rolagem própria (.grid), desde que continue na mesma aba */
+let ultimaAba=null;
+const rolagemAtual=()=>({y:window.scrollY||0,x:window.scrollX||0,grids:[...document.querySelectorAll('#app .grid')].map(g=>[g.scrollTop,g.scrollLeft])});
+function devolverRolagem(r){if(!r)return;[...document.querySelectorAll('#app .grid')].forEach((g,i)=>{if(r.grids[i]){g.scrollTop=r.grids[i][0];g.scrollLeft=r.grids[i][1]}});window.scrollTo(r.x,r.y)}
+function render(){const rol=user&&ultimaAba===tab?rolagemAtual():null;ultimaAba=tab;
+  chrome();destroyCharts();tip.style.display='none';const a=document.getElementById('app');
   if(!user){a.innerHTML=vLogin();renderNotice();renderRoBar();return}
   a.innerHTML={mes:vMes,ano:vAno,graf:vGraf,pat:vPat,cat:vCat,aj:vAj,perfil:vPerfil}[tab]();
   renderNotice();renderRoBar();
   if(tab==='mes'){const ch=a.querySelector('.chips'),on=ch?.querySelector('.chip.on');if(ch&&on&&ch.scrollWidth>ch.clientWidth)ch.scrollLeft=on.offsetLeft-ch.clientWidth/2+on.offsetWidth/2}   // celular: o mês escolhido aparece no meio
   if(tab==='graf')drawCharts();if(tab==='pat')drawPat();if(tab==='perfil')fillDeviceStatus();if(tab==='aj')fillErrors();
   if(readOnly){lockUi(a);lockUi(el('hr'))}
+  devolverRolagem(rol);
   if(Tour.on&&Tour.tab!==tab)Tour.end();Tour.auto(tab)}
 const seg=()=>`<div class="seg" title="Realizado = só itens marcados como pagos/recebidos. Previsto = tudo."><button data-modo="real" class="${modo==='real'?'on':''}">Realizado</button><button data-modo="prev" class="${modo==='prev'?'on':''}">Previsto</button></div>`;

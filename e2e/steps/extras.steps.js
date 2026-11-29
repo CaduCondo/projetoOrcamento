@@ -59,6 +59,10 @@ When('zero os meus dados digitando {string}', async ({ page }, texto) => {
   await irPara(page, 'ajustes'); await page.click('[data-reset]');
   await expect(page.locator('#dlg4')).toBeVisible();
   await page.fill('#atx', texto); await page.locator('#dlg4 [data-ch="ok"]').click();
+  if (texto !== 'APAGAR') {   // texto errado: o app avisa na janela do sistema que nada foi apagado
+    await expect(page.locator('#dlg4')).toContainText('Nada foi apagado');
+    await page.locator('#dlg4 [data-ch="ok"]').click();
+  }
   await expect(page.locator('#dlg4')).not.toBeVisible();
 });
 When('carrego o backup baixado substituindo tudo', async ({ page, mem }) => {

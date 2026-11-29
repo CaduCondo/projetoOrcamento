@@ -75,7 +75,7 @@ CI (`.github/workflows/ci-deploy.yml`): jobs `testes` + `e2e` → só então `pu
 ### 5. Passar para produção (PR dev → main)
 1. `git push` em `dev`, esperar o CI ficar verde (`gh pr checks N --watch`).
 2. Abrir o PR: `gh pr create --base main --head dev --title "..." --body "..."` (descrever em português o que muda para o usuário; terminar o corpo com a linha de atribuição do Claude Code).
-3. **O merge é feito pelo Cadu** (botão "Merge pull request" → "Confirm merge"). A `main` está protegida: exige os checks "Testes" e "Testes de ponta a ponta (Chrome)", vale para admin, sem force push/exclusão. O bloqueio automático já negou um merge feito por mim: não contornar, pedir para ele clicar.
+3. **O merge agora é feito por mim (Claude)**, por ordem do dono em 29/11/2026 ("eu espero que você faça tudo isso"): com os checks "Testes" e "Testes de ponta a ponta (Chrome)" verdes, uso a ferramenta de merge do GitHub e **não peço mais para o Cadu clicar**. A `main` continua protegida (checks obrigatórios, sem force push); nunca contornar um bloqueio: se o merge for negado, dizer a ele em uma frase o que aconteceu. Depois do merge o job "Conferir o site publicado" prova que a versão no ar é a testada.
 4. Depois do merge: esperar o "Publicar site" terminar e conferir que a produção abre (HTTP 200).
 5. Se o dono carregar dados em produção: pedir um backup depois e rodar `python -I tools/planilha/comparar-backup.py <original> <atual>` para provar que os totais não mudaram.
 

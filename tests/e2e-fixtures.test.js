@@ -33,3 +33,10 @@ test('exceção: o bloqueio do script api.js do Google no celular (CSP de propó
   assert.equal(ruidoEsperado(msg("Refused to evaluate a string as JavaScript because 'unsafe-eval' is not an allowed source of script", '')), false, 'eval');
 });
 
+
+test('exceção: só o teste de rede cleardot.gif do Firebase é ignorado; outra imagem ou outro bloqueio da CSP continua reprovando', () => {
+  const csp = img => `Loading the image '${img}' violates the following Content Security Policy directive: "img-src 'self' data: blob:". The action has been blocked.`;
+  assert.equal(ruidoEsperado(msg(csp('https://www.google.com/images/cleardot.gif?zx=abc123'), 'http://localhost:4174/index.html')), true);
+  assert.equal(ruidoEsperado(msg(csp('https://www.google.com/images/outra.gif'), 'http://localhost:4174/index.html')), false);
+  assert.equal(ruidoEsperado(msg(csp('https://evil.example/cleardot.gif'), 'http://localhost:4174/index.html')), false);
+});

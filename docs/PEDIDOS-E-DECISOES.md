@@ -325,3 +325,37 @@ Origem: achados da primeira varredura ZAP (§5.34).
 - **Limite:** `frame-ancestors` (proteção contra clickjacking) não vale em `<meta>`; segue ignorado no ZAP com justificativa.
 - **Ligada na produção em 29/11/2026**, depois do dono conferir o `/dev/` no celular (login, lançar, foto, importar PDF e Buscar do banco funcionando com a política). `CSP_PROD = True` no `build.py`.
 
+### 5.37 Tela Ano: tocar no nome da categoria abre a janela com todas as opções (issue #83)
+Pedido do dono (olhando a tela Ano com categorias zeradas): poder **excluir** essas categorias e talvez **mudar o nome** ali mesmo, e ao clicar na categoria ver **todas as opções** do que dá para fazer com ela.
+- O nome da categoria na tela Ano passa a ser tocável e abre **a mesma janela da página Categorias**: nome, dia, fixa, ícone e cor, **Mesclar**, **Virar lançamento** e **Excluir** (com confirmação). Em modo somente leitura (administrador vendo outra pessoa) nada abre. A dica dos últimos 6 meses ao passar o mouse e o arrastar de linhas continuam.
+- **Categorias sem nenhum valor no ano aparecem esmaecidas** (e o texto de ajuda da tela explica o clique), para achar rápido as que dá para arrumar ou excluir.
+- **Ajuste de celular achado pelo teste:** no celular o botão **Excluir** da janela da categoria ficava cortado embaixo. A área rolável das janelas passou a usar o espaço que sobra (`90vh - 170px`), o vão em branco sem erro sumiu e os três botões ficam numa linha com rótulos curtos (Mesclar · Virar lançamento · Excluir), à vista numa tela de 740 px. No computador os rótulos continuam completos.
+- Testes: `e2e/features/13-ano.feature` (6 cenários, inclusive celular de 375 px), `tests/smoke-admin.test.js` (modo leitura e esmaecimento); mutações: tirar o clique e tirar o esmaecimento reprovam.
+
+
+### 5.38 Nenhuma janelinha do navegador: tudo no layout do sistema (issue #85)
+Pedido do dono: ao excluir uma categoria abriu a confirmação **do navegador** (feia, fora do padrão). Pediu uma varredura em todas as confirmações e que eu dissesse onde faltava o tratamento.
+- Achados: **20 usos** de `confirm()`/`alert()`/`prompt()` do navegador: excluir categoria (Categorias e tela Ano), adicionar ano (`prompt`), substituir anos ao importar, avisos de erro nas janelas do mês e de mesclar, 5 avisos de trocar de armazenamento (nuvem ↔ aparelho), importar CSV/JSON, apagar registros de erro e zerar dados.
+- Tudo passou a usar `askChoice`/`askText`/`confirmAsync` e o novo `avisar(texto)` (só botão OK), em `src/js/46-ui-dialogs.js`. A pergunta de exclusão agora diz o nome da categoria e tem botões com verbo claro (Excluir / Cancelar).
+- **Para não voltar:** teste que varre o código (`tests/janelas-nativas.test.js`), os testes de lógica **falham** se o app chamar uma janela nativa, e o E2E (Chrome e nuvem) **reprova** o cenário se o navegador abrir qualquer diálogo.
+
+### 5.39 Tela Ano: balão de histórico certo e rolagem que não pula (issue #87)
+Pedido do dono, testando o `/dev/`: (1) o balão "últimos 6 meses" de uma categoria na tela Ano mostrava Ago/25 a Jan/26; (2) ao excluir uma categoria a tela de trás voltava ao topo da rolagem. "A tela de trás trava esperando o usuário voltar": ele quer voltar exatamente ao ponto onde estava.
+- **Causa 1:** na tela Ano o balão usava janeiro como mês de referência. Agora termina **no mês de hoje** (ano atual) ou em **dezembro** (outros anos).
+- **Causa 2:** toda ação refaz a tela, e a tabela do Ano (que tem rolagem própria no computador) voltava ao zero. `render()` agora guarda e devolve a rolagem da página e das tabelas, enquanto a pessoa continua na mesma aba. Vale para todas as telas.
+- Testes: lógica (`smoke-admin`), cenário no Chrome (`13-ano.feature`) e mutação (tirar a devolução da rolagem reprova).
+- Lição: `verificar-mutacoes.py` não gera os cenários de novo; rodar `npx bddgen` antes se o `.feature` mudou, e desconfiar de "OK" quando o filtro não casa com nenhum cenário.
+
+### 5.40 Conferir o site publicado: versão certa e ciclo com conta de teste (issue #88)
+Pedido do dono: garantir que os testes rodaram na versão **antes** de ir para produção; testes que rodem em dev e também em produção; massa de teste apagada com cuidado.
+- **Antes de publicar** (já era assim, agora com prova): o job "Publicar site" só roda depois de lógica, Chrome e nuvem passarem (`needs`), e um teste (`tests/ci-garantias.test.js`) trava essa regra.
+- **Carimbo de versão:** o `build.py` grava o commit na página (`<meta name="versao">`). Depois de publicar, o job **"Conferir o site publicado"** espera o GitHub Pages trocar a versão e confirma que o que está no ar é **exatamente** o commit testado.
+- **No ar (dev e produção):** a página abre, mostra o login, usa o Firebase do próprio ambiente e não gera erro; e um **ciclo real** cria uma conta `teste-auto+...@example.com`, lança, recarrega, confere que voltou do banco e **apaga tudo** (lançamentos, cadastro e o login).
+- **Limpeza segura:** só a conta criada naquele instante, pela própria sessão dela (as regras do banco só deixam ela mexer nos próprios dados); só e-mails nesse formato; **nunca** listar ou apagar em lote. Se falhar, o teste reprova, abre issue P0 e diz o e-mail para remover à mão.
+- **Limite honesto:** em produção o teste roda **depois** da publicação (não dá para testar o site real antes de ele existir); por isso a produção só é publicada depois que **a mesma versão** passou em tudo no `dev`/PR. Se a conferência falhar na produção, a issue P0 avisa na hora.
+- Ensaio local nos emuladores: o banco ficou vazio depois do ciclo.
+
+### 5.41 Nome da categoria: sem balão no Ano, janela de gerenciar no Mês (issue #89)
+Pedido do dono: na tela Ano o balão de histórico não faz sentido (o histórico está na própria tela); na tela Mês, tocar no nome da categoria deve abrir a janela de gerenciar a categoria.
+- Ano: tirado o balão do nome (saiu também o ajuste de mês do balão, §5.39, que deixou de ser necessário). Mês: o nome é tocável e abre a mesma janela (renomear, dia, fixa, ícone e cor, mesclar, virar lançamento, excluir); o balão de histórico continua no Mês.
+- Processo: o merge para produção passa a ser feito por mim, por ordem do dono (CLAUDE.md §5).
