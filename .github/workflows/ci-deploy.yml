@@ -77,7 +77,7 @@ jobs:
       - name: Guardar relatório, fotos e resultado (sempre, passando ou não)
         id: relatorio
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: e2e-relatorio
           path: |
@@ -128,7 +128,7 @@ jobs:
       - name: Guardar relatório, fotos e resultado (sempre, passando ou não)
         id: relatorio
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: e2e-nuvem-relatorio
           path: |
@@ -253,7 +253,7 @@ jobs:
           gh api "repos/${{ github.repository }}/issues" -f title="Conferência do site no ar FALHOU ($AMBIENTE, ${GITHUB_SHA::7})" \
             -f body="A conferência depois de publicar reprovou. Veja o log: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}. Se o log disser 'LIMPEZA FALHOU', há uma conta de teste (e-mail teste-auto+...@example.com) para remover à mão no Firebase." \
             -f "labels[]=bug" -f "labels[]=ci-automatico" -f "labels[]=P0" >/dev/null || true
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: conferir-no-ar
