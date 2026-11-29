@@ -333,13 +333,16 @@ test('tela Ano: categoria sem valor no ano fica esmaecida e categoria com valor 
   adm.close();
 });
 
-test('tela Ano: o balão "últimos 6 meses" termina no mês de hoje (ano atual) e não em janeiro', async () => {
+test('tela Ano sem balão de histórico no nome da categoria (o histórico já está na tela); tela Mês abre a janela da categoria ao tocar no nome', async () => {
   const { adm } = await cenario();
   adm.click('[data-tab="ano"]');
-  const hoje = new Date(), td = adm.$$('table.ano td.catlink')[0];
-  assert.equal(adm.ev(`ancoraHistorico(${hoje.getFullYear()})`), hoje.getMonth(), 'ano atual: até o mês de hoje');
-  assert.equal(adm.ev(`ancoraHistorico(${hoje.getFullYear() - 1})`), 11, 'outro ano: até dezembro');
-  assert.ok(td.dataset.tipcat.endsWith(`|${hoje.getFullYear()}|${hoje.getMonth()}`), 'a célula usa o mês de hoje');
+  assert.equal(adm.$$('table.ano td[data-tipcat]').length, 0, 'Ano: sem balão de histórico no nome');
+  assert.ok(adm.$$('table.ano td.catlink').length > 0, 'Ano: o nome continua tocável');
+  adm.click('[data-tab="mes"]');
+  const nome = adm.$$('table.mes td.catlink').find(td => td.textContent.includes('Mercado'));
+  assert.ok(nome, 'Mês: o nome da categoria é tocável');
+  adm.click(`table.mes td.catlink[data-cedit="${nome.dataset.cedit}"]`);
+  assert.ok(adm.$('#dlg3').hasAttribute('open') && adm.$('#cfn'), 'Mês: tocar no nome abre a janela da categoria');
   adm.close();
 });
 

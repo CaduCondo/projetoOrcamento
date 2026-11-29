@@ -66,3 +66,16 @@ Then('na tela Ano a categoria {string} aparece esmaecida e a categoria {string} 
   const [a, b] = [await cor(zerada), await cor(comValor)];
   expect(a, `"${zerada}" (sem valor no ano) tem que ter cor diferente de "${comValor}" (com valor)`).not.toBe(b);
 });
+When('passo o mouse no nome da categoria {string} na tela Ano', async ({ page }, nome) => {
+  await irPara(page, 'ano');
+  await nomeNoAno(page, nome).hover();
+  await page.waitForTimeout(300);          // dá tempo de um balão aparecer, se existisse
+});
+Then('não aparece nenhum balão de histórico', async ({ page }) => {
+  await expect(page.locator('#tip')).toBeHidden();
+});
+When('toco no nome da categoria {string} na tela Mês', async ({ page }, nome) => {
+  await irPara(page, 'mês');
+  await page.locator('table.mes td.catlink').filter({ hasText: nome }).first().click();
+  await expect(page.locator('#cf')).toBeVisible();
+});

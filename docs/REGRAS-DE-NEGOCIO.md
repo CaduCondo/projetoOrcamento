@@ -26,7 +26,7 @@ Convenção: **RN-xx** = regra de negócio (para citar em issues e testes).
 - **RN-14 Mesclar** junta categorias duplicadas (os lançamentos vão para a escolhida). **Virar lançamento** transforma cada valor de uma categoria em lançamento de outra, **no mesmo mês**, com o nome antigo na descrição; a categoria antiga some. Em ambos, **o total geral não muda** (verificável com `tools/planilha/comparar-backup.py`).
 - **RN-15 Tirar uma categoria só de um mês** pede confirmação e tem desfazer. Apagar um item pede confirmação.
 - **RN-16 Parcelas do cartão** ("LOJA 03/08"): projetam as parcelas que faltam usando sempre a parcela **mais recente** conhecida (não conta a mesma compra duas vezes). (§5.22)
-- **RN-18 Tela Ano:** tocar no nome da categoria abre a janela da categoria (renomear, dia, fixa, ícone e cor, mesclar, virar lançamento, excluir com confirmação); categoria sem nenhum valor no ano aparece esmaecida; em modo somente leitura nada abre. (§5.37)
+- **RN-18 Tela Ano:** tocar no nome da categoria abre a janela da categoria (renomear, dia, fixa, ícone e cor, mesclar, virar lançamento, excluir com confirmação); categoria sem nenhum valor no ano aparece esmaecida; o nome **não** mostra balão de histórico (o histórico já está na tela); na tela **Mês** tocar no nome da categoria também abre essa janela; em modo somente leitura nada abre. (§5.37)
 - **RN-19 Perguntas e avisos sempre no layout do sistema:** o app nunca usa as janelinhas do navegador (confirmar, avisar, digitar); excluir pede confirmação dizendo **o que** será excluído. (§5.38)
 - **RN-17 Assinaturas/recorrentes:** despesa que aparece em 3+ dos últimos 6 meses com valor parecido (variação até 30%), ignorando parcelas.
 

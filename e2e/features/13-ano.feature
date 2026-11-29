@@ -50,3 +50,13 @@ Funcionalidade: Categorias pela tela Ano
     E toco no nome da categoria "Outras despesas" na tela Ano
     E excluo a categoria aberta e confirmo
     Então a tela Ano continua rolada onde eu estava
+
+  Cenário: Na tela Ano o nome da categoria não mostra balão de histórico
+    Dado que tenho uma conta nova e vazia
+    Quando passo o mouse no nome da categoria "Mercado" na tela Ano
+    Então não aparece nenhum balão de histórico
+
+  Cenário: Na tela Mês tocar no nome da categoria abre a janela para gerenciar a categoria
+    Dado que tenho uma conta nova e vazia
+    Quando toco no nome da categoria "Mercado" na tela Mês
+    Então a janela da categoria mostra nome, dia e os botões Mesclar, Virar lançamento e Excluir

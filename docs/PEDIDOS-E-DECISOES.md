@@ -354,3 +354,8 @@ Pedido do dono: garantir que os testes rodaram na versão **antes** de ir para p
 - **Limpeza segura:** só a conta criada naquele instante, pela própria sessão dela (as regras do banco só deixam ela mexer nos próprios dados); só e-mails nesse formato; **nunca** listar ou apagar em lote. Se falhar, o teste reprova, abre issue P0 e diz o e-mail para remover à mão.
 - **Limite honesto:** em produção o teste roda **depois** da publicação (não dá para testar o site real antes de ele existir); por isso a produção só é publicada depois que **a mesma versão** passou em tudo no `dev`/PR. Se a conferência falhar na produção, a issue P0 avisa na hora.
 - Ensaio local nos emuladores: o banco ficou vazio depois do ciclo.
+
+### 5.41 Nome da categoria: sem balão no Ano, janela de gerenciar no Mês (issue #89)
+Pedido do dono: na tela Ano o balão de histórico não faz sentido (o histórico está na própria tela); na tela Mês, tocar no nome da categoria deve abrir a janela de gerenciar a categoria.
+- Ano: tirado o balão do nome (saiu também o ajuste de mês do balão, §5.39, que deixou de ser necessário). Mês: o nome é tocável e abre a mesma janela (renomear, dia, fixa, ícone e cor, mesclar, virar lançamento, excluir); o balão de histórico continua no Mês.
+- Processo: o merge para produção passa a ser feito por mim, por ordem do dono (CLAUDE.md §5).

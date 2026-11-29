@@ -361,7 +361,8 @@ body.touring{overflow:hidden}
 .cfvd[open]>summary::after{content:'▴'}
 
 /* tela Ano: o nome da categoria é tocável (abre a janela da categoria: renomear, dia, mesclar, virar lançamento, excluir) */
-.grid td.catlink{cursor:pointer}
+.grid td.catlink,table.mes td.catlink{cursor:pointer}
+table.mes td.catlink:hover .cn,table.mes td.catlink:hover{color:var(--acc-b,#22d3ee)}
 .grid td.catlink:hover{color:var(--acc-b,#22d3ee);text-decoration:underline dotted;text-underline-offset:4px}
 .grid td.catlink:focus-visible{outline:2px solid var(--acc,#8b6cff);outline-offset:-2px}
 .grid td.zerada{color:var(--mut)}                                  /* sem valor no ano: esmaecida, fácil de achar para arrumar ou excluir */
