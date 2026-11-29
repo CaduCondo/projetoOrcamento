@@ -333,3 +333,13 @@ test('tela Ano: categoria sem valor no ano fica esmaecida e categoria com valor 
   adm.close();
 });
 
+test('tela Ano: o balão "últimos 6 meses" termina no mês de hoje (ano atual) e não em janeiro', async () => {
+  const { adm } = await cenario();
+  adm.click('[data-tab="ano"]');
+  const hoje = new Date(), td = adm.$$('table.ano td.catlink')[0];
+  assert.equal(adm.ev(`ancoraHistorico(${hoje.getFullYear()})`), hoje.getMonth(), 'ano atual: até o mês de hoje');
+  assert.equal(adm.ev(`ancoraHistorico(${hoje.getFullYear() - 1})`), 11, 'outro ano: até dezembro');
+  assert.ok(td.dataset.tipcat.endsWith(`|${hoje.getFullYear()}|${hoje.getMonth()}`), 'a célula usa o mês de hoje');
+  adm.close();
+});
+

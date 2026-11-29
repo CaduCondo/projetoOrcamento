@@ -43,3 +43,10 @@ Funcionalidade: Categorias pela tela Ano
     Quando a janela do navegador tem 375 pixels de largura
     E toco no nome da categoria "Lazer" na tela Ano
     Então os botões Mesclar, Virar lançamento e Excluir estão à vista sem precisar rolar a janela
+
+  Cenário: Depois de apagar uma categoria a tela Ano continua no mesmo ponto da rolagem
+    Dado que tenho uma conta nova e vazia
+    Quando rolo a tela Ano até o fim
+    E toco no nome da categoria "Outras despesas" na tela Ano
+    E excluo a categoria aberta e confirmo
+    Então a tela Ano continua rolada onde eu estava

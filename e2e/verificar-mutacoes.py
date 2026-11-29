@@ -9,6 +9,7 @@ SHELL = sys.platform == 'win32'
 
 # (arquivo, trecho original, trecho estragado, parte do nome do cenário que TEM que reprovar)
 MUTACOES = [
+    ('src/js/41-ui-shell.js', '  devolverRolagem(rol);\n', '', 'mesmo ponto da rolagem'),
     ('src/js/70-events.js', "confirmAsync(nl?`Excluir “${c.nome}”", "confirm(nl?`Excluir “${c.nome}”", 'Excluir uma categoria zerada'),
     ('src/js/70-events.js', "confirmAsync(nl?`Excluir “${c.nome}”", "confirm(nl?`Excluir “${c.nome}”", 'Excluir a categoria'),
     ('src/js/52-dialog-cell.js', 'if(!await confirmAsync(`Apagar ', 'if(false&&!await confirmAsync(`Apagar ', 'Apagar um item pede confirmação'),

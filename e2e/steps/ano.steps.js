@@ -46,6 +46,20 @@ When('mudo o nome da categoria aberta para {string}', async ({ page }, novo) => 
 });
 Then('a categoria {string} aparece na tela Ano', async ({ page }, nome) => { await irPara(page, 'ano'); await expect(nomeNoAno(page, nome)).toHaveCount(1); });
 Then('a categoria {string} não aparece na tela Ano', async ({ page }, nome) => { await irPara(page, 'ano'); await expect(nomeNoAno(page, nome)).toHaveCount(0); });
+/* rolagem da tela Ano: guardamos onde a pessoa estava (página inteira) e conferimos depois de a tela ser refeita */
+const rolagem = page => page.evaluate(() => ({ pagina: Math.round(window.scrollY), grade: Math.round(document.querySelector('#app .grid').scrollTop) }));
+When('rolo a tela Ano até o fim', async ({ page, mem }) => {
+  await page.setViewportSize({ width: 1280, height: 420 });   // janela baixa: a tabela do Ano passa a ter rolagem própria, como no computador do dono
+  await irPara(page, 'ano');
+  await page.evaluate(() => { window.scrollTo(0, document.body.scrollHeight); const g = document.querySelector('#app .grid'); g.scrollTop = g.scrollHeight; });
+  mem.rolagem = await rolagem(page);
+  expect(mem.rolagem.pagina + mem.rolagem.grade, 'a tela precisa ter rolagem para o teste valer').toBeGreaterThan(50);
+});
+Then('a tela Ano continua rolada onde eu estava', async ({ page, mem }) => {
+  const depois = await rolagem(page);
+  expect(depois.pagina, 'a página não pode voltar ao topo').toBeGreaterThan(mem.rolagem.pagina - 120);
+  expect(depois.grade, 'a tabela não pode voltar ao topo').toBeGreaterThan(mem.rolagem.grade - 120);
+});
 Then('na tela Ano a categoria {string} aparece esmaecida e a categoria {string} não', async ({ page }, zerada, comValor) => {
   await irPara(page, 'ano');
   const cor = nome => nomeNoAno(page, nome).evaluate(el => getComputedStyle(el).color);

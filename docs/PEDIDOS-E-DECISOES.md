@@ -338,3 +338,10 @@ Pedido do dono: ao excluir uma categoria abriu a confirmação **do navegador** 
 - Achados: **20 usos** de `confirm()`/`alert()`/`prompt()` do navegador: excluir categoria (Categorias e tela Ano), adicionar ano (`prompt`), substituir anos ao importar, avisos de erro nas janelas do mês e de mesclar, 5 avisos de trocar de armazenamento (nuvem ↔ aparelho), importar CSV/JSON, apagar registros de erro e zerar dados.
 - Tudo passou a usar `askChoice`/`askText`/`confirmAsync` e o novo `avisar(texto)` (só botão OK), em `src/js/46-ui-dialogs.js`. A pergunta de exclusão agora diz o nome da categoria e tem botões com verbo claro (Excluir / Cancelar).
 - **Para não voltar:** teste que varre o código (`tests/janelas-nativas.test.js`), os testes de lógica **falham** se o app chamar uma janela nativa, e o E2E (Chrome e nuvem) **reprova** o cenário se o navegador abrir qualquer diálogo.
+
+### 5.39 Tela Ano: balão de histórico certo e rolagem que não pula (issue #87)
+Pedido do dono, testando o `/dev/`: (1) o balão "últimos 6 meses" de uma categoria na tela Ano mostrava Ago/25 a Jan/26; (2) ao excluir uma categoria a tela de trás voltava ao topo da rolagem. "A tela de trás trava esperando o usuário voltar": ele quer voltar exatamente ao ponto onde estava.
+- **Causa 1:** na tela Ano o balão usava janeiro como mês de referência. Agora termina **no mês de hoje** (ano atual) ou em **dezembro** (outros anos).
+- **Causa 2:** toda ação refaz a tela, e a tabela do Ano (que tem rolagem própria no computador) voltava ao zero. `render()` agora guarda e devolve a rolagem da página e das tabelas, enquanto a pessoa continua na mesma aba. Vale para todas as telas.
+- Testes: lógica (`smoke-admin`), cenário no Chrome (`13-ano.feature`) e mutação (tirar a devolução da rolagem reprova).
+- Lição: `verificar-mutacoes.py` não gera os cenários de novo; rodar `npx bddgen` antes se o `.feature` mudou, e desconfiar de "OK" quando o filtro não casa com nenhum cenário.
