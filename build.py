@@ -23,9 +23,9 @@ def build(env, out, vendor=True):
     js = '\n'.join(read(p) for p in sorted(glob.glob('src/js/*.js')))
     html = html.replace('/*CSS*/', '\n'.join(read(p) for p in sorted(glob.glob('src/css/*.css'))))   # styles.css e depois theme.css
     html = html.replace('/*CHARTJS*/', (read('src/vendor/chart.js') if vendor else '').replace('</script>', '<\\/script>'))
-    # leitor de PDF (importar fatura/extrato): vai como texto e só é executado quando a pessoa usa a importação
+    # leitor de PDF (importar fatura/extrato; pdf.js em módulo ES, build "legacy" para navegadores mais antigos): vai como texto e só é executado quando a pessoa usa a importação
     pdf = lambda n: (read(f'src/vendor/{n}') if vendor else '').replace('</script>', '<\\/script>')
-    html = html.replace('/*PDFLIB*/', pdf('pdf.min.js')).replace('/*PDFWORKER*/', pdf('pdf.worker.min.js'))
+    html = html.replace('/*PDFLIB*/', pdf('pdf.min.mjs')).replace('/*PDFWORKER*/', pdf('pdf.worker.min.mjs'))
     sdk = ''
     emulador = ''
     if env == 'emu':

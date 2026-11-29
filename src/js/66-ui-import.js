@@ -5,12 +5,14 @@
    Depois da importação, cada item pode virar uma categoria ou um lançamento (botões na janela de itens da categoria). */
 
 const PdfReader={
-  /* carrega o leitor de PDF só quando precisa (ele vem embutido no arquivo, mas não é executado no início) */
+  /* carrega o leitor de PDF só quando precisa (ele vem embutido no arquivo como texto, mas não é executado no início).
+     O pdf.js moderno é um módulo ES: o texto vira um "arquivo" temporário (blob) que é importado; o trabalhador (worker) também vem de um blob. */
   async load(){
     if(window.pdfjsLib)return;const lib=el('pdflib')?.textContent,wk=el('pdfworker')?.textContent;
     if(!lib||!wk)throw new Error('Esta versão do app não tem o leitor de PDF.');
-    const s=document.createElement('script');s.textContent=lib;document.head.append(s);
-    pdfjsLib.GlobalWorkerOptions.workerSrc=URL.createObjectURL(new Blob([wk],{type:'text/javascript'}))},
+    const url=URL.createObjectURL(new Blob([lib],{type:'text/javascript'}));
+    try{const m=await import(url);m.GlobalWorkerOptions.workerSrc=URL.createObjectURL(new Blob([wk],{type:'text/javascript'}));window.pdfjsLib=m}
+    finally{URL.revokeObjectURL(url)}},
   /* PDF com senha: pergunta (a senha só é usada para abrir o arquivo; não é guardada em lugar nenhum) */
   askPassword(reason){return askText('Este PDF tem senha','Senha do PDF','',{senha:true,aviso:reason===2?'Senha incorreta. Tente de novo.':''})},
   /* PDF -> linhas de texto na ordem em que o banco escreveu (cada quebra de linha do PDF vira uma linha) */

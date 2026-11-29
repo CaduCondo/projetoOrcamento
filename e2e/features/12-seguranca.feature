@@ -25,3 +25,15 @@ Funcionalidade: Texto digitado nunca vira código
     Quando o leitor de PDF lê um PDF simples com o texto "Fatura de teste 123"
     Então o texto lido do PDF é "Fatura de teste 123"
     E o leitor de PDF foi aberto com a execução de código dinâmico desligada
+    E o leitor de PDF é de uma versão sem a falha CVE-2024-4367, a partir da 4.2.67
+
+  Cenário: O leitor de PDF preserva a ordem e a quebra de linha (descrição e valor lado a lado continuam na mesma linha)
+    Dado que tenho uma conta nova e vazia
+    Quando o leitor de PDF lê um PDF de três linhas, uma delas com descrição e valor lado a lado
+    Então as linhas lidas do PDF são "Fatura de teste 123", "PADARIA DO ZE 12,00" e "Total 62,00"
+
+
+  Cenário: As fontes vêm do próprio site (nada é pedido ao Google só para desenhar a tela)
+    Dado que abro o app anotando todos os endereços que ele pede
+    Então todos os endereços pedidos são do próprio site
+    E as fontes Inter e Space Grotesk foram carregadas do próprio site
