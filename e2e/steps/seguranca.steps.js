@@ -82,3 +82,24 @@ Then('as fontes Inter e Space Grotesk foram carregadas do próprio site', async 
   expect(carregadas.some(f => f.startsWith('Inter')), 'Inter carregada: ' + carregadas.join(', ')).toBe(true);
   expect(carregadas.some(f => f.startsWith('Space Grotesk')), 'Space Grotesk carregada: ' + carregadas.join(', ')).toBe(true);
 });
+
+/* ---- a política de conteúdo (CSP) recusa código que não é do app (segunda camada: vale mesmo que um texto malicioso escape do escape) ---- */
+When('tento executar na página código que não é do app: script embutido, texto como código, script de outro endereço e atributo de evento', async ({ page, mem }) => {
+  page.__esperaCsp = true;                         // este cenário PROVOCA os bloqueios: eles aparecem no console de propósito
+  mem.csp = await page.evaluate(async () => {
+    const violacoes = [];
+    document.addEventListener('securitypolicyviolation', e => violacoes.push(`${e.effectiveDirective}:${e.blockedURI || 'inline'}`));
+    const s = document.createElement('script'); s.textContent = 'window.__csp1 = 1'; document.body.append(s);                       // script embutido sem hash
+    setTimeout('window.__csp2 = 1', 0);                                        // texto como código (setTimeout com texto = eval; o `new Function` direto não vale aqui, porque o teste roda por um canal que dispensa o bloqueio de eval)
+    const x = document.createElement('script'); x.src = 'https://exemplo.invalid/x.js'; document.body.append(x);                  // script de outro endereço
+    const d = document.createElement('div'); d.innerHTML = '<img src="data:," onerror="window.__csp3 = 1">'; document.body.append(d);   // atributo de evento (o caso de um XSS que escapasse)
+    await new Promise(r => setTimeout(r, 400));
+    return { violacoes, rodou: [window.__csp1, window.__csp2, window.__csp3].filter(v => v !== undefined), evalBloqueado: violacoes.some(v => v.endsWith(':eval')) };
+  });
+});
+Then('o navegador bloqueou os quatro e nenhum deles rodou', async ({ mem }) => {
+  expect(mem.csp.rodou, 'algum código estranho rodou').toEqual([]);
+  expect(mem.csp.evalBloqueado, 'texto como código (eval) bloqueado: ' + mem.csp.violacoes.join(', ')).toBe(true);
+  expect(mem.csp.violacoes.length, 'violações registradas pelo navegador: ' + mem.csp.violacoes.join(', ')).toBeGreaterThanOrEqual(4);
+});
+

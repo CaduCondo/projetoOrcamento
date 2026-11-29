@@ -23,3 +23,13 @@ test('exceção: qualquer outro erro de console continua reprovando (outro statu
   assert.equal(ruidoEsperado(msg('Uncaught TypeError: x is undefined', 'http://localhost:4174/index.html')), false, 'erro de JavaScript do app');
   assert.equal(ruidoEsperado(msg(R400, '')), false, 'sem endereço, não dá para saber: reprova');
 });
+
+test('exceção: o bloqueio do script api.js do Google no celular (CSP de propósito) é ignorado; qualquer outro bloqueio de CSP reprova', () => {
+  const api = "Loading the script 'https://apis.google.com/js/api.js?onload=__iframefcb661448' violates the following Content Security Policy directive: \"script-src 'self'\". Note that 'script-src-elem' was not explicitly set";
+  assert.equal(ruidoEsperado(msg(api, 'http://localhost:4174/')), true);
+  assert.equal(ruidoEsperado(msg("Loading the script 'https://evil.example/x.js' violates the following Content Security Policy directive: \"script-src 'self'\"", '')), false, 'script de outro endereço');
+  assert.equal(ruidoEsperado(msg("Loading the script 'https://apis.google.com/js/outro.js' violates the following Content Security Policy directive", '')), false, 'outro arquivo do mesmo endereço');
+  assert.equal(ruidoEsperado(msg("Refused to execute inline script because it violates the following Content Security Policy directive: \"script-src 'self'\"", '')), false, 'script embutido sem hash');
+  assert.equal(ruidoEsperado(msg("Refused to evaluate a string as JavaScript because 'unsafe-eval' is not an allowed source of script", '')), false, 'eval');
+});
+

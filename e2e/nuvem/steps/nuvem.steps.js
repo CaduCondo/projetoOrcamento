@@ -62,6 +62,15 @@ When('entro com a mesma conta num aparelho novo', async ({ novoAparelho, mem }) 
   const agoraNao = outra.getByRole('button', { name: 'Agora não' }); if (await agoraNao.isVisible()) await agoraNao.click();
   mem.aparelho2 = outra;
 });
+/* No celular o Firebase tenta iniciar o quadro de login (iframe) e um script do Google logo no começo: é o que uma política de conteúdo (CSP) poderia bloquear */
+When('entro com a mesma conta num celular', async ({ novoAparelho, mem }) => {
+  const celular = await novoAparelho({ celular: true });
+  await ui.abrirApp(celular);
+  await celular.fill('#lem', mem.email); await celular.fill('#lpw', ui.SENHA); await celular.click('#lf button');
+  await expect(celular.locator('#nav')).toBeVisible();
+  const agoraNao = celular.getByRole('button', { name: 'Agora não' }); if (await agoraNao.isVisible()) await agoraNao.click();
+  mem.aparelho2 = celular;
+});
 Then('no aparelho novo o lançamento {string} aparece, porque veio do banco', async ({ mem }, desc) => {
   await ui.irPara(mem.aparelho2, 'mês'); await ui.alternarVisao(mem.aparelho2, 'lanc');
   await expect(mem.aparelho2.locator('.lrow', { hasText: desc })).toHaveCount(1);

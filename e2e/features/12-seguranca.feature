@@ -37,3 +37,9 @@ Funcionalidade: Texto digitado nunca vira código
     Dado que abro o app anotando todos os endereços que ele pede
     Então todos os endereços pedidos são do próprio site
     E as fontes Inter e Space Grotesk foram carregadas do próprio site
+
+  Cenário: A política de conteúdo bloqueia código que não é do app, mesmo injetado direto na página
+    Dado que tenho uma conta nova e vazia
+    Quando tento executar na página código que não é do app: script embutido, texto como código, script de outro endereço e atributo de evento
+    Então o navegador bloqueou os quatro e nenhum deles rodou
+
