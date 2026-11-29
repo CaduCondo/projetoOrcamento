@@ -345,3 +345,12 @@ Pedido do dono, testando o `/dev/`: (1) o balão "últimos 6 meses" de uma categ
 - **Causa 2:** toda ação refaz a tela, e a tabela do Ano (que tem rolagem própria no computador) voltava ao zero. `render()` agora guarda e devolve a rolagem da página e das tabelas, enquanto a pessoa continua na mesma aba. Vale para todas as telas.
 - Testes: lógica (`smoke-admin`), cenário no Chrome (`13-ano.feature`) e mutação (tirar a devolução da rolagem reprova).
 - Lição: `verificar-mutacoes.py` não gera os cenários de novo; rodar `npx bddgen` antes se o `.feature` mudou, e desconfiar de "OK" quando o filtro não casa com nenhum cenário.
+
+### 5.40 Conferir o site publicado: versão certa e ciclo com conta de teste (issue #88)
+Pedido do dono: garantir que os testes rodaram na versão **antes** de ir para produção; testes que rodem em dev e também em produção; massa de teste apagada com cuidado.
+- **Antes de publicar** (já era assim, agora com prova): o job "Publicar site" só roda depois de lógica, Chrome e nuvem passarem (`needs`), e um teste (`tests/ci-garantias.test.js`) trava essa regra.
+- **Carimbo de versão:** o `build.py` grava o commit na página (`<meta name="versao">`). Depois de publicar, o job **"Conferir o site publicado"** espera o GitHub Pages trocar a versão e confirma que o que está no ar é **exatamente** o commit testado.
+- **No ar (dev e produção):** a página abre, mostra o login, usa o Firebase do próprio ambiente e não gera erro; e um **ciclo real** cria uma conta `teste-auto+...@example.com`, lança, recarrega, confere que voltou do banco e **apaga tudo** (lançamentos, cadastro e o login).
+- **Limpeza segura:** só a conta criada naquele instante, pela própria sessão dela (as regras do banco só deixam ela mexer nos próprios dados); só e-mails nesse formato; **nunca** listar ou apagar em lote. Se falhar, o teste reprova, abre issue P0 e diz o e-mail para remover à mão.
+- **Limite honesto:** em produção o teste roda **depois** da publicação (não dá para testar o site real antes de ele existir); por isso a produção só é publicada depois que **a mesma versão** passou em tudo no `dev`/PR. Se a conferência falhar na produção, a issue P0 avisa na hora.
+- Ensaio local nos emuladores: o banco ficou vazio depois do ciclo.
