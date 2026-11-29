@@ -17,8 +17,8 @@ with open('src/config/firebase-sdk.json', encoding='utf-8') as _f:
 SDK_VERSION = SDK['version']
 
 # Política de conteúdo (CSP) num <meta>: o GitHub Pages não deixa configurar cabeçalhos. Veja docs/ENGENHARIA.md e a issue #66.
-# Em PRODUÇÃO só entra depois que o dono conferir o /dev/ (login, nuvem, foto, importar PDF, buscar do banco) com ela ligada: troque para True.
-CSP_PROD = False
+# Em PRODUÇÃO só entrou depois que o dono conferiu o /dev/ no celular (login, nuvem, foto, importar PDF, buscar do banco) com ela ligada: ligada em 29/11/2026.
+CSP_PROD = True
 
 class _Scripts(HTMLParser):
     """Acha o texto de cada <script> embutido que EXECUTA (sem src e que não seja só dado)."""

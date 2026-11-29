@@ -19,5 +19,5 @@
 10027	IGNORE	Comentários suspeitos: o repositório e o código são públicos e os comentários são nossas explicações em português (palavras como "admin" e "bugs"); nenhum segredo vai em comentário (varredura de segredos no CI).
 10096	IGNORE	Timestamp Unix: números de 10 dígitos que são constantes dentro das bibliotecas embutidas (Chart.js, pdf.js, SDK), não datas expostas.
 # --- a corrigir (issue #66, política de conteúdo por <meta>; precisa ser conferida pelo dono no /dev/) ---
-10038	WARN	Content-Security-Policy ausente: no /dev/ já existe (issue #66); some da varredura quando a produção ligar CSP_PROD.
+10038	WARN	Content-Security-Policy ausente: agora existe em teste e produção (issue #66); se o ZAP voltar a avisar, a política saiu do site.
 10055	IGNORE	CSP style-src 'unsafe-inline': de propósito; o app usa muitos style="..." e o risco que importa (script) está fechado por hash. Ver docs/PEDIDOS-E-DECISOES.md §5.36.
