@@ -332,3 +332,9 @@ Pedido do dono (olhando a tela Ano com categorias zeradas): poder **excluir** es
 - **Ajuste de celular achado pelo teste:** no celular o botão **Excluir** da janela da categoria ficava cortado embaixo. A área rolável das janelas passou a usar o espaço que sobra (`90vh - 170px`), o vão em branco sem erro sumiu e os três botões ficam numa linha com rótulos curtos (Mesclar · Virar lançamento · Excluir), à vista numa tela de 740 px. No computador os rótulos continuam completos.
 - Testes: `e2e/features/13-ano.feature` (6 cenários, inclusive celular de 375 px), `tests/smoke-admin.test.js` (modo leitura e esmaecimento); mutações: tirar o clique e tirar o esmaecimento reprovam.
 
+
+### 5.38 Nenhuma janelinha do navegador: tudo no layout do sistema (issue #85)
+Pedido do dono: ao excluir uma categoria abriu a confirmação **do navegador** (feia, fora do padrão). Pediu uma varredura em todas as confirmações e que eu dissesse onde faltava o tratamento.
+- Achados: **20 usos** de `confirm()`/`alert()`/`prompt()` do navegador: excluir categoria (Categorias e tela Ano), adicionar ano (`prompt`), substituir anos ao importar, avisos de erro nas janelas do mês e de mesclar, 5 avisos de trocar de armazenamento (nuvem ↔ aparelho), importar CSV/JSON, apagar registros de erro e zerar dados.
+- Tudo passou a usar `askChoice`/`askText`/`confirmAsync` e o novo `avisar(texto)` (só botão OK), em `src/js/46-ui-dialogs.js`. A pergunta de exclusão agora diz o nome da categoria e tem botões com verbo claro (Excluir / Cancelar).
+- **Para não voltar:** teste que varre o código (`tests/janelas-nativas.test.js`), os testes de lógica **falham** se o app chamar uma janela nativa, e o E2E (Chrome e nuvem) **reprova** o cenário se o navegador abrir qualquer diálogo.

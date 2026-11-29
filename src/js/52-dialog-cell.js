@@ -41,7 +41,7 @@ dlg.addEventListener('close',()=>{cur=null;render()});
 async function removeFromMonthUi(){if(readOnly||!cur)return;const{cid,y,m}=cur,c=catById(cid);
   if(!await confirmAsync(`Tirar “${c.nome}” de ${MESES[m]} de ${y}? Ela some só deste mês; os outros meses e a categoria continuam como estão.`,'Tirar do mês','Cancelar'))return;
   const antes=JSON.stringify(c);
-  try{removeCatFromMonth(cid,y,m)}catch(e){return alert(e.message)}
+  try{removeCatFromMonth(cid,y,m)}catch(e){return avisar(e.message)}
   save();dlg.close();
   snackbar(`“${c.nome}” saiu de ${MESES[m].toLowerCase()}/${y}.`,'Desfazer',()=>{const i=S.cats.findIndex(x=>x.id===cid);if(i>=0){S.cats[i]=JSON.parse(antes);save();render()}})}
 
@@ -54,7 +54,7 @@ async function renameCatUi(){if(readOnly||!cur)return;const{cid,y,m}=cur,c=catBy
   const antes=versoesDe(cid).length>1||Object.keys(S.data).some(k=>k.startsWith(cid+'|')&&ym(parseKey(k).y,parseKey(k).m)<ym(y,m));
   let escopo='todos';
   if(antes){escopo=await askChoice({titulo:'Em quais meses vale o novo nome?',texto:`<p class="hint">“${esc(c.nome)}” → “${esc(nome)}”</p>`,opcoes:[{id:'todos',label:'Em todos os meses',cls:''},{id:'adiante',label:`Só de ${MESES[m].toLowerCase()}/${y} em diante`,cls:'sec'},{id:'',label:'Cancelar',cls:'dan'}]});if(!escopo)return}
-  try{cur.cid=renomearCategoria(cid,nome,escopo,y,m).id}catch(e){return alert(e.message)}
+  try{cur.cid=renomearCategoria(cid,nome,escopo,y,m).id}catch(e){return avisar(e.message)}
   save();drawDlg()}                                         // o título da janela já mostra o nome novo (o aviso flutuante ficaria escondido atrás desta janela)
 
 /* ---- itens que vieram da importação (fatura do cartão / extrato da conta) ---- */
@@ -73,7 +73,7 @@ const nomeSugerido=d=>d.replace(/^\d{2}\/\d{2}\s+/,'').replace(/\s+\d{2}\/\d{2}$
 async function itemToCategory(k){const x=ens(cur.cid,cur.y,cur.m),it=x.items[k],cartao=it.imp.startsWith('cartao|');
   const nome=await askText(cartao?'Virar categoria (só informativa)':'Virar categoria',cartao?'Nome da categoria (aparece nas Despesas do mês com 💳 e não soma)':'Nome da categoria',nomeSugerido(it.d));
   if(!nome)return;
-  try{cartao?cardItemToCategory(cur.cid,cur.y,cur.m,k,nome):contaItemMove(cur.cid,cur.y,cur.m,k,{nome})}catch(e){return alert(e.message)}
+  try{cartao?cardItemToCategory(cur.cid,cur.y,cur.m,k,nome):contaItemMove(cur.cid,cur.y,cur.m,k,{nome})}catch(e){return avisar(e.message)}
   save();drawDlg();snackbar(`Categoria “${nome}” criada em ${MESES[cur.m].toLowerCase()}/${cur.y}${cartao?' (com 💳: não soma; o valor continua no cartão)':' (o valor saiu da Movimentação)'}.`)}
 async function itemToExisting(k){const x=ens(cur.cid,cur.y,cur.m),it=x.items[k],cartao=it.imp.startsWith('cartao|');
   const orig=catById(cur.cid),qual=`o valor <b>${R$(it.v)}</b> da movimentação <b>“${esc(it.d)}”</b>`;
@@ -81,7 +81,7 @@ async function itemToExisting(k){const x=ens(cur.cid,cur.y,cur.m),it=x.items[k],
     opcoes:[{id:'ok',label:'Lançar nesta categoria',cls:'',chk:true},{id:'',label:'Cancelar',cls:'dan'}],
     validar:()=>Combobox.get('mvc')?'':el('mvcin')?.value.trim()?'Não existe categoria com esse nome. Escolha uma da lista que aparece ao digitar (para criar uma nova, use a página Categorias).':'Escolha uma categoria da lista antes de continuar.'});
   if(r!=='ok')return;const dest=Combobox.get('mvc');if(!dest)return;
-  try{cartao?cardItemToExisting(cur.cid,cur.y,cur.m,k,dest):contaItemMove(cur.cid,cur.y,cur.m,k,dest)}catch(e){return alert(e.message)}
+  try{cartao?cardItemToExisting(cur.cid,cur.y,cur.m,k,dest):contaItemMove(cur.cid,cur.y,cur.m,k,dest)}catch(e){return avisar(e.message)}
   save();drawDlg();snackbar(`Lançado em “${catById(dest).nome}”.`)}
 /* apagar item: se for do cartão e já foi levado para outras categorias, apaga as cópias junto (com confirmação) */
 async function delItem(k){const x=ens(cur.cid,cur.y,cur.m),it=x.items[k],liga=it.imp&&cardLinks(it).length;

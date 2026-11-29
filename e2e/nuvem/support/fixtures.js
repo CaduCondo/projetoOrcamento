@@ -28,6 +28,7 @@ const test = base.extend({
       await servirSdk(ctx);
       const page = await ctx.newPage();
       page.on('pageerror', e => erros.push('pageerror: ' + e.message));
+      page.on('dialog', async dlg => { erros.push(`janela nativa do navegador (${dlg.type()}): "${dlg.message().slice(0, 80)}"`); await dlg.dismiss().catch(() => {}); });
       page.on('console', m => { if (m.type() === 'error' && !ruidoEsperado(m)) erros.push('console.error: ' + m.text() + (m.location().url ? ' [' + m.location().url.replace(/\?.*$/, '') + ']' : '')); });
       await page.addInitScript(() => { window.__noTour = true; });
       abertos.push(ctx);

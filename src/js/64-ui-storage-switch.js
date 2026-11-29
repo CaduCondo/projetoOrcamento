@@ -19,11 +19,11 @@ const StorageSwitch={
     let escolheu=false;
     if(DeviceStore.fsSupported()){try{escolheu=await ds.pickFile()}catch(e){console.error(e)}}    // precisa vir logo depois do clique
     const r=await ds.write(S);
-    if(!r.copia){alert('Não consegui guardar os dados neste aparelho (sem espaço?). Nada foi alterado: seus dados continuam na nuvem. Baixe o CSV e tente de novo.');return}
+    if(!r.copia){await avisar('Não consegui guardar os dados neste aparelho (sem espaço?). Nada foi alterado: seus dados continuam na nuvem. Baixe o CSV e tente de novo.');return}
     profile.storage='local';
-    try{await backend.saveProfile(profile)}catch(e){profile.storage=null;alert('Não consegui salvar sua escolha: '+(e.code||e.message));return}
+    try{await backend.saveProfile(profile)}catch(e){profile.storage=null;await avisar('Não consegui salvar sua escolha: '+(e.code||e.message));return}
     if(ch==='apagar'){try{await new FirestoreStore(backend.db,backend.uid).deleteAll()}
-      catch(e){alert('Seus dados agora ficam só neste aparelho, mas não consegui apagar a cópia da nuvem agora: '+(e.code||e.message)+'. Tente de novo mais tarde em Perfil.')}}
+      catch(e){await avisar('Seus dados agora ficam só neste aparelho, mas não consegui apagar a cópia da nuvem agora: '+(e.code||e.message)+'. Tente de novo mais tarde em Perfil.')}}
     backend.store=ds;noticeClear();
     snackbar(escolheu?'Pronto! Seus dados agora ficam só neste aparelho, no arquivo que você escolheu.':'Pronto! Seus dados agora ficam só neste aparelho (cópia no navegador). Use “Baixar CSV” para guardar um arquivo.')},
 
@@ -34,9 +34,9 @@ const StorageSwitch={
       opcoes:[{id:'enviar',label:'Sim, enviar para a nuvem',cls:''},{id:'',label:'Cancelar',cls:'dan'}]});
     if(!ch)return;
     const jaNaNuvem=backend.store instanceof FirestoreStore,fs=jaNaNuvem?backend.store:new FirestoreStore(backend.db,backend.uid);   // quem ainda não tinha escolhido já está na nuvem
-    if(!jaNaNuvem){try{await fs.read();await fs.write(S)}catch(e){alert('Não consegui enviar para a nuvem: '+(e.code||e.message)+'. Nada foi alterado.');return}}
+    if(!jaNaNuvem){try{await fs.read();await fs.write(S)}catch(e){await avisar('Não consegui enviar para a nuvem: '+(e.code||e.message)+'. Nada foi alterado.');return}}
     profile.storage='cloud';
-    try{await backend.saveProfile(profile)}catch(e){alert('Os dados foram enviados, mas não consegui salvar sua escolha: '+(e.code||e.message));return}
+    try{await backend.saveProfile(profile)}catch(e){await avisar('Os dados foram enviados, mas não consegui salvar sua escolha: '+(e.code||e.message));return}
     backend.store=fs;noticeClear();
     snackbar('Pronto! Seus dados agora ficam na nuvem e acompanham você em qualquer aparelho.')}
 };

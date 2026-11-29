@@ -32,7 +32,8 @@ function openApp(opts) {
       Object.defineProperty(w, 'crypto', { value: webcrypto, configurable: true });
       w.TextEncoder = TextEncoder; w.structuredClone = structuredClone;
       w.Chart = FakeChart;
-      w.confirm = () => true; w.alert = () => {}; w.prompt = () => null;
+      /* janelinhas NATIVAS do navegador são proibidas no app (tudo usa o layout do sistema): se alguma for chamada, o teste cai na hora */
+      for (const nome of ['confirm', 'alert', 'prompt']) w[nome] = (...a) => { throw new Error(`${nome}() nativo do navegador foi chamado (${String(a[0]).slice(0, 80)}): use askChoice, askText, confirmAsync ou avisar`); };
       w.Element.prototype.scrollIntoView = function () {};
       w.HTMLDialogElement.prototype.showModal = function () { this.setAttribute('open', ''); };
       w.HTMLDialogElement.prototype.close = function () { this.removeAttribute('open'); this.dispatchEvent(new w.Event('close')); };

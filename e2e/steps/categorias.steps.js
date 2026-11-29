@@ -33,12 +33,18 @@ When('mudo o nome da categoria {string} para {string}', async ({ page }, nome, n
   await irPara(page, 'categorias'); await linha(page, nome).click();
   await page.fill('#cfn', novo); await page.locator('#cf').getByRole('button', { name: 'Salvar' }).click(); await expect(page.locator('#dlg3')).not.toBeVisible();
 });
-/* a exclusão de categoria usa a pergunta do próprio navegador (confirm): aqui respondemos e guardamos o texto perguntado */
+/* a exclusão de categoria pergunta na janela do NOSSO sistema (#dlg4), nunca na do navegador: aqui lemos a pergunta e respondemos */
+async function responderExclusao(page, mem, aceitar) {
+  const dlg = page.locator('#dlg4');
+  await expect(dlg, 'o app deveria pedir confirmação antes de excluir').toBeVisible();
+  mem.pergunta = await dlg.innerText();
+  await dlg.locator(aceitar ? '[data-ch="sim"]' : '[data-ch=""]').click();
+  await expect(dlg).not.toBeVisible();
+}
 async function excluir(page, mem, nome, aceitar) {
   await irPara(page, 'categorias'); await linha(page, nome).click();
-  page.once('dialog', async d => { mem.pergunta = d.message(); await (aceitar ? d.accept() : d.dismiss()); });
   await page.click('#cf [data-cdel]');
-  await expect.poll(() => mem.pergunta, { message: 'o app deveria pedir confirmação antes de excluir' }).toBeTruthy();
+  await responderExclusao(page, mem, aceitar);
 }
 When('excluo a categoria {string} e confirmo', async ({ page, mem }, nome) => { await excluir(page, mem, nome, true); });
 When('excluo a categoria {string} e desisto na confirmação', async ({ page, mem }, nome) => { await excluir(page, mem, nome, false); });

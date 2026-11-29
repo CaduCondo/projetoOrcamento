@@ -24,6 +24,8 @@ const test = base.extend({
     const erros = [];
     page.on('pageerror', e => erros.push('pageerror: ' + e.message));
     page.on('console', m => { if (m.type() === 'error' && !ruidoEsperado(m)) erros.push('console.error: ' + m.text() + (m.location().url ? ' [' + m.location().url.replace(/\?.*$/, '') + ']' : '')); });
+    /* janela NATIVA do navegador (confirm/alert/prompt) é proibida: tudo usa o layout do sistema. Se abrir, o cenário reprova. */
+    page.on('dialog', async dlg => { erros.push(`janela nativa do navegador (${dlg.type()}): "${dlg.message().slice(0, 80)}"`); await dlg.dismiss().catch(() => {}); });
     await page.addInitScript(() => { window.__noTour = true; });
     await use(page);
     expectBase(erros, 'o app não pode gerar erro de JavaScript').toEqual([]);

@@ -209,7 +209,11 @@ test('página Categorias: criar, buscar, mesclar e excluir', async () => {
   assert.equal(app.ev(`V('${pad}',${y},${mth},'real')`), 70, 'lançamentos foram para a Padaria');
   // excluir
   app.type('#cq', 'pada');
-  app.click(`#cl [data-cedit="${pad}"]`); app.click('#cf [data-cdel]');   // confirm() do teste responde "sim"
+  app.click(`#cl [data-cedit="${pad}"]`); app.click('#cf [data-cdel]');
+  await app.waitFor(() => app.$('#dlg4').hasAttribute('open'), 2000, 'pede confirmação (janela do sistema)');
+  assert.match(app.$('#dlg4').textContent, /Padaria/, 'a pergunta diz o nome da categoria');
+  app.choose('sim');
+  await app.waitFor(() => app.ev(`catById('${pad}')`) === undefined, 2000, 'categoria excluída');
   assert.equal(app.ev(`catById('${pad}')`), undefined);
   assert.equal(app.ev(`Object.keys(S.data).some(k=>k.startsWith('${pad}|'))`), false);
   app.close();
@@ -251,8 +255,10 @@ test('página Categorias: mudar nome/dia vale do MÊS ATUAL em diante (com aviso
 test('anos e abas: adicionar ano, trocar de aba e gráficos', async () => {
   const app = openApp({ html });
   await entrar(app);
-  app.w.prompt = () => '2030';
   app.click('[data-addyear]');
+  await app.waitFor(() => app.$('#dlg4').hasAttribute('open'), 2000, 'pergunta o ano');
+  app.type('#atx', '2030'); app.click('#dlg4 [data-ch="ok"]');
+  await app.waitFor(() => app.ev('selY') === 2030, 2000, 'ano adicionado');
   assert.equal(app.ev('selY'), 2030);
   assert.ok(app.ev('S.anos.includes(2030)'));
   assert.deepEqual(app.$$('#ysel option').map(o => o.textContent).slice(-1), ['2030']);
@@ -675,8 +681,9 @@ test('Ajustes: um só botão de importar (PDF, planilha ou backup) e dois de bai
   await app.waitFor(() => !JSON.stringify(app.ev('S.data')).includes('depois do backup'), 2000, 'voltou ao backup');
   app.click('[data-tab="aj"]'); app.click('#app [data-import]');
   app.chooseFile('#imfile', '{"nada":1}', 'x.json');
-  await app.sleep(30);
-  assert.equal(app.$('#dlg4').hasAttribute('open'), false, 'json estranho: só avisa');
+  await app.waitFor(() => app.$('#dlg4').hasAttribute('open'), 2000, 'json estranho: avisa');
+  assert.equal(app.$('#dlg4 [data-ch="substituir"]'), null, 'json estranho: só avisa, não oferece substituir');
+  app.choose('ok');
   assert.deepEqual(app.dom.errors || [], []);
   app.close();
 });
