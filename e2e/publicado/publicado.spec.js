@@ -45,7 +45,7 @@ test('a página abre, mostra o login, usa o Firebase certo e não gera erro', as
   const erros = [];
   page.on('pageerror', e => erros.push('pageerror: ' + e.message));
   page.on('dialog', async d => { erros.push('janela nativa: ' + d.message()); await d.dismiss(); });
-  page.on('console', m => { if (m.type() === 'error') erros.push('console.error: ' + m.text()); });
+  page.on('console', m => { if (m.type() === 'error' && !/cleardot\.gif/.test(m.text())) erros.push('console.error: ' + m.text()); });   // cleardot: teste de rede do SDK do Firebase, bloqueado de propósito pela CSP
   await page.addInitScript(() => { window.__noTour = true; });
   await page.goto(URL_SITE);
   await expect(page.locator('#lf')).toBeVisible();

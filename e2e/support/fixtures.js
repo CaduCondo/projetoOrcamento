@@ -15,6 +15,9 @@ const ruidoEsperado = m => (/status of 400/.test(m.text()) && (/accounts:signInW
         (é um endereço com muitos pontos de execução de código de terceiros). O login e os dados funcionam sem ele (cenário "Num celular..."). */
   /* 4) só dentro do cenário que PROVOCA bloqueios de propósito (page.__esperaCsp ligado por ele) */
   || (m.page?.()?.__esperaCsp === true && /Content Security Policy|Refused to (execute|evaluate|load)/.test(m.text()))
+  /* 5) o Firestore (canal de transporte) testa a rede carregando a imagem https://www.google.com/images/cleardot.gif; a CSP recusa de propósito (não liberamos
+        www.google.com). É só um teste de conexão do SDK: nada do app depende dele. Visto no CI em 29/11/2026, de forma intermitente. */
+  || (/^Loading the image 'https:\/\/www\.google\.com\/images\/cleardot\.gif(\?[^']*)?' violates the following Content Security Policy directive/.test(m.text()))
   || (/^Loading the script 'https:\/\/apis\.google\.com\/js\/api\.js\?onload=__iframefcb\d+' violates the following Content Security Policy directive/.test(m.text()));
 
 const test = base.extend({
