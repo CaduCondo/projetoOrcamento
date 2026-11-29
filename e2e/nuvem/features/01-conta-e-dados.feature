@@ -26,3 +26,10 @@ Funcionalidade: Conta e dados na nuvem
     Então vejo a mensagem de erro de login e continuo fora do app
     Quando entro de novo com a mesma conta
     Então vejo a tela principal do app
+
+  Cenário: Num celular o login e os dados funcionam com a política de conteúdo ligada, sem nenhum bloqueio no console
+    Dado que criei uma conta na nuvem
+    Quando lanço "Lançamento do celular" de "20,00" na categoria "Mercado"
+    E entro com a mesma conta num celular
+    Então no aparelho novo o lançamento "Lançamento do celular" aparece, porque veio do banco
+

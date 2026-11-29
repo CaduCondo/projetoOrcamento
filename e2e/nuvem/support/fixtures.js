@@ -3,7 +3,7 @@
    - "outros aparelhos": navegadores novos (armazenamento vazio) com as mesmas regras, para provar que o dado vem do BANCO e não do aparelho. */
 const fs = require('node:fs');
 const path = require('node:path');
-const { expect: expectBase } = require('@playwright/test');
+const { expect: expectBase, devices } = require('@playwright/test');
 const { test: base, ruidoEsperado } = require('../../support/fixtures');
 
 const SDK = JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', '..', 'src', 'config', 'firebase-sdk.json'), 'utf8'));
@@ -23,8 +23,8 @@ const test = base.extend({
   /* abre um aparelho novo (navegador sem nada guardado). Os erros de console dele também reprovam o cenário. */
   novoAparelho: async ({ browser }, use) => {
     const abertos = [], erros = [];
-    await use(async () => {
-      const ctx = await browser.newContext({ locale: 'pt-BR', timezoneId: 'America/Sao_Paulo', viewport: { width: 1280, height: 900 } });
+    await use(async (opcoes = {}) => {
+      const ctx = await browser.newContext({ locale: 'pt-BR', timezoneId: 'America/Sao_Paulo', viewport: { width: 1280, height: 900 }, ...(opcoes.celular ? devices['Pixel 7'] : {}) });
       await servirSdk(ctx);
       const page = await ctx.newPage();
       page.on('pageerror', e => erros.push('pageerror: ' + e.message));
