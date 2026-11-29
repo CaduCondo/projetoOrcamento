@@ -41,6 +41,9 @@ MUTACOES = [
     ('src/css/theme.css', '.userchip .uname{max-width:88px}', '.userchip .uname{max-width:600px}', 'topo cabe numa linha'),
     ('src/js/10-format.js', "replace(/[&<>\"]/g", "replace(/[&\"]/g", 'digitado no nome da categoria'),
     ('src/js/66-ui-import.js', ',isEvalSupported:false});', '});', 'leitor de PDF abre o arquivo sem executar código'),
+    ('src/css/theme.css', 'src:url(fonts/inter-', 'src:url(fonts/xinter-', 'fontes vêm do próprio site'),
+    ('src/index.html', '<meta charset="utf-8">', '<meta charset="utf-8"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter">', 'fontes vêm do próprio site'),
+    ('src/js/66-ui-import.js', 'if(i.hasEOL){L.push(', 'if(false){L.push(', 'leitor de PDF preserva a ordem'),
     # ---- E2E da NUVEM (emuladores do Firebase). Mexem também em firestore.rules: o emulador lê as regras ao subir. ----
     ('src/js/34-firestore-store.js', 'await batch.commit();this.snap=cur;return n}', 'this.snap=cur;return n}', 'nuvem:Criar conta, lançar'),
     ('firestore.rules', 'allow read: if isOwner(uid) || isAdmin();', 'allow read: if true;', 'nuvem:Uma pessoa não lê nem altera'),

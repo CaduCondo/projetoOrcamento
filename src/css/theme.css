@@ -2,6 +2,15 @@
    TEMA "NEO" — escuro, vidro fosco, brilhos neon e celular em primeiro lugar.
    Este arquivo vem DEPOIS de styles.css e só muda a aparência (cores, formas, espaços).
    ===================================================================== */
+/* Fontes hospedadas no próprio site (src/static/fonts; licença OFL ao lado): o Google não recebe o endereço de quem abre o app e não há CSS de fora (que não aceita SRI).
+   Só o conjunto "latin" (cobre o português); se o arquivo faltar, vale a fonte do sistema da lista abaixo. */
+@font-face{font-family:'Inter';font-style:normal;font-weight:400;font-display:swap;src:url(fonts/inter-latin-400-normal.woff2) format('woff2')}
+@font-face{font-family:'Inter';font-style:normal;font-weight:500;font-display:swap;src:url(fonts/inter-latin-500-normal.woff2) format('woff2')}
+@font-face{font-family:'Inter';font-style:normal;font-weight:600;font-display:swap;src:url(fonts/inter-latin-600-normal.woff2) format('woff2')}
+@font-face{font-family:'Inter';font-style:normal;font-weight:700;font-display:swap;src:url(fonts/inter-latin-700-normal.woff2) format('woff2')}
+@font-face{font-family:'Space Grotesk';font-style:normal;font-weight:500;font-display:swap;src:url(fonts/space-grotesk-latin-500-normal.woff2) format('woff2')}
+@font-face{font-family:'Space Grotesk';font-style:normal;font-weight:600;font-display:swap;src:url(fonts/space-grotesk-latin-600-normal.woff2) format('woff2')}
+@font-face{font-family:'Space Grotesk';font-style:normal;font-weight:700;font-display:swap;src:url(fonts/space-grotesk-latin-700-normal.woff2) format('woff2')}
 :root{
   color-scheme:dark;
   --bg:#060912;--bg2:#0b1020;

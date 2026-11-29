@@ -27,10 +27,9 @@ Then('nenhum código escrito nos campos foi executado nem virou elemento da pág
 
 /* ---- leitor de PDF (pdf.js 3.11.174 tem a falha CVE-2024-4367: PDF malicioso pode executar código; a defesa oficial para essa versão é isEvalSupported:false) ---- */
 const { When } = createBdd(test);
-When('o leitor de PDF lê um PDF simples com o texto {string}', async ({ page, mem }, texto) => {
-  const r = await page.evaluate(async t => {
+async function lerPdf(page, conteudoDaPagina) {
+  return page.evaluate(async conteudo => {
     /* monta um PDF mínimo válido, com as posições (xref) calculadas */
-    const conteudo = `BT /F1 12 Tf 20 50 Td (${t}) Tj ET`;
     const objs = ['<< /Type /Catalog /Pages 2 0 R >>', '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
       '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 100] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>',
       `<< /Length ${conteudo.length} >>\nstream\n${conteudo}\nendstream`, '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>'];
@@ -44,9 +43,42 @@ When('o leitor de PDF lê um PDF simples com o texto {string}', async ({ page, m
     window.pdfjsLib = new Proxy(lib, { get: (alvo, nome) => nome === 'getDocument' ? o => { opcoes = o; return alvo.getDocument(o); } : alvo[nome] });
     let linhas;
     try { linhas = await PdfReader.lines(new File([new TextEncoder().encode(pdf)], 'teste.pdf', { type: 'application/pdf' })); } finally { window.pdfjsLib = lib; }
-    return { linhas, chamou: opcoes !== null, isEvalSupported: opcoes ? opcoes.isEvalSupported : undefined };
-  }, texto);
-  mem.pdf = r;
+    return { linhas, chamou: opcoes !== null, isEvalSupported: opcoes ? opcoes.isEvalSupported : undefined, versao: lib.version };
+  }, conteudoDaPagina);
+}
+When('o leitor de PDF lê um PDF simples com o texto {string}', async ({ page, mem }, texto) => { mem.pdf = await lerPdf(page, `BT /F1 12 Tf 20 50 Td (${texto}) Tj ET`); });
+/* três linhas; a segunda tem dois pedaços de texto na mesma altura (como nas faturas: descrição e valor), a ordem e a quebra de linha têm que ser preservadas */
+When('o leitor de PDF lê um PDF de três linhas, uma delas com descrição e valor lado a lado', async ({ page, mem }) => {
+  mem.pdf = await lerPdf(page, 'BT /F1 12 Tf 20 80 Td (Fatura de teste 123) Tj 0 -14 Td (PADARIA DO ZE) Tj 150 0 Td (12,00) Tj -150 -14 Td (Total 62,00) Tj ET');
 });
+Then('as linhas lidas do PDF são {string}, {string} e {string}', async ({ mem }, a, b, c) => { expect(mem.pdf.linhas).toEqual([a, b, c]); });
 Then('o texto lido do PDF é {string}', async ({ mem }, texto) => { expect(mem.pdf.linhas.join(' ')).toBe(texto); });
 Then('o leitor de PDF foi aberto com a execução de código dinâmico desligada', async ({ mem }) => { expect(mem.pdf.chamou, 'o espião viu a abertura do PDF').toBe(true); expect(mem.pdf.isEvalSupported).toBe(false); });
+/* a falha CVE-2024-4367 foi corrigida no pdf.js 4.2.67: nunca voltar a uma versão anterior */
+Then('o leitor de PDF é de uma versão sem a falha CVE-2024-4367, a partir da 4.2.67', async ({ mem }) => {
+  const [a, b, c] = String(mem.pdf.versao).split('.').map(Number);
+  expect(Number.isFinite(a) && Number.isFinite(b) && Number.isFinite(c), 'o leitor informa a versão: ' + mem.pdf.versao).toBe(true);
+  expect(a > 4 || (a === 4 && (b > 2 || (b === 2 && c >= 67))), `versão do leitor: ${mem.pdf.versao}`).toBe(true);
+});
+
+
+/* ---- fontes e endereços de fora: o app não pode pedir nada ao Google só para desenhar a tela ---- */
+const { Given } = createBdd(test);
+const { abrirLogada } = require('../support/ui');
+Given('que abro o app anotando todos os endereços que ele pede', async ({ page, mem }) => {
+  mem.pedidos = [];
+  page.on('request', r => mem.pedidos.push(r.url()));
+  await abrirLogada(page);
+  await irPara(page, 'mês');
+  await page.evaluate(() => document.fonts.ready);
+});
+Then('todos os endereços pedidos são do próprio site', async ({ page, mem }) => {
+  const origem = new URL(page.url()).origin;
+  const fora = mem.pedidos.filter(u => !u.startsWith(origem) && !u.startsWith('data:') && !u.startsWith('blob:') && !u.startsWith('about:'));
+  expect(fora, 'o app pediu endereços de fora (as fontes têm que vir do próprio site)').toEqual([]);
+});
+Then('as fontes Inter e Space Grotesk foram carregadas do próprio site', async ({ page }) => {
+  const carregadas = await page.evaluate(() => [...document.fonts].filter(f => f.status === 'loaded').map(f => `${f.family.replace(/"/g, '')} ${f.weight}`));
+  expect(carregadas.some(f => f.startsWith('Inter')), 'Inter carregada: ' + carregadas.join(', ')).toBe(true);
+  expect(carregadas.some(f => f.startsWith('Space Grotesk')), 'Space Grotesk carregada: ' + carregadas.join(', ')).toBe(true);
+});
