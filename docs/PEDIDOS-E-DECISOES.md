@@ -373,3 +373,6 @@ Sem mudar nenhum comportamento. O arquivo dos cliques e eventos tinha a lógica 
 - Medido: linhas maiores que 200 caracteres no arquivo 6 → 5; a lógica de ordenação/arrasto agora tem nome e comentário.
 - Prova: 223 testes de lógica e 72 cenários do Chrome iguais ao antes; estraguei 3 pontos do código movido de propósito (ordem do Mês, posição ao soltar, ordem das Categorias) e os testes reprovaram.
 - Próximas candidatas: o restante da lista de cliques (`70-events.js`), `52-dialog-cell.js` (3 linhas muito longas) e `66-ui-import.js`.
+
+### 5.44 Dependências de desenvolvimento com falha crítica (issue #92)
+Em 01/12/2026 o `npm audit` passou a acusar 2 falhas **críticas** em pacotes das ferramentas de teste (`cross-spawn`, `websocket-driver`; não vão para o site, que tem 0 vulnerabilidades). Corrigido com `npm audit fix` (só o `package-lock.json`, sem trocar versão principal de nada). As 15 "altas" restantes são do `firebase-tools`/`@firebase/rules-unit-testing` e só têm correção que quebra compatibilidade: seguem no resumo semanal e no Dependabot, sem reprovar (regra já combinada).
