@@ -359,3 +359,9 @@ Pedido do dono: garantir que os testes rodaram na versão **antes** de ir para p
 Pedido do dono: na tela Ano o balão de histórico não faz sentido (o histórico está na própria tela); na tela Mês, tocar no nome da categoria deve abrir a janela de gerenciar a categoria.
 - Ano: tirado o balão do nome (saiu também o ajuste de mês do balão, §5.39, que deixou de ser necessário). Mês: o nome é tocável e abre a mesma janela (renomear, dia, fixa, ícone e cor, mesclar, virar lançamento, excluir); o balão de histórico continua no Mês.
 - Processo: o merge para produção passa a ser feito por mim, por ordem do dono (CLAUDE.md §5).
+
+### 5.42 Testes E2E com Page Objects (issue #57)
+Pedido da lista de qualidade: facilitar a manutenção dos testes de ponta a ponta. As ações de tela passam a morar em classes por tela (`e2e/support/pages/`): `JanelaDoSistema` (pergunta/aviso #dlg4), `JanelaCategoria`, `CategoriasPage`, `AnoPage`, `MesPage`. Elas só **fazem** (abrir, preencher, excluir, rolar); a conferência da regra fica nos passos.
+- Migrados agora: `categorias.steps.js` e `ano.steps.js` (os que a gente mexeu nas últimas semanas); sumiram duas cópias do mesmo código de "responder a pergunta de exclusão". Um seletor que mudar (ex.: o botão de excluir) agora se ajusta em **um** lugar.
+- Os outros passos (`mes`, `extras`, `importacao`, `menu`, `seguranca`) migram quando forem tocados, sem reescrever tudo.
+- Prova: 72 cenários escritos e 72 passando (nenhum a menos) e as mutações dessas telas continuam reprovando o teste.

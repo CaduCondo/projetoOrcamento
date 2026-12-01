@@ -3,48 +3,35 @@ const { expect } = require('@playwright/test');
 const { test } = require('../support/fixtures');
 const { Given, When, Then } = createBdd(test);
 const { irPara } = require('../support/ui');
+const { CategoriasPage } = require('../support/pages/CategoriasPage');
 
-async function criarCategoria(page, tipo, nome, dia) {
-  await irPara(page, 'categorias');
-  await page.click(`[data-newcat="${tipo}"]`);
-  await expect(page.locator('#cfn')).toBeFocused();
-  await page.fill('#cfn', nome);
-  if (dia) await page.fill('#cfd', String(dia));
-  await page.locator('#cf').getByRole('button', { name: 'Criar' }).click();
-  await expect(page.locator('#dlg3')).not.toBeVisible();
+/* as ações de tela moram em e2e/support/pages (Page Objects); aqui ficam só os passos e as conferências */
+async function criarCategoria(page, tipo, nome, dia, { icone, cor } = {}) {
+  const cat = new CategoriasPage(page);
+  await cat.comecarCriar(tipo);
+  await cat.janela.preencherNome(nome);
+  if (dia) await cat.janela.preencherDia(dia);
+  if (icone || cor) await cat.janela.escolherIcone(icone);
+  if (cor) await cat.janela.escolherCor(cor);
+  await cat.janela.criar();
 }
-const linha = (page, nome) => page.locator('#cl [data-cedit]', { hasText: nome });
+const linha = (page, nome) => new CategoriasPage(page).linha(nome);
 
 Given('que criei a categoria de despesa {string} com o dia {int}', async ({ page }, nome, dia) => { await criarCategoria(page, 'pagar', nome, dia); });
 Given('que criei a categoria de despesa {string}', async ({ page }, nome) => { await criarCategoria(page, 'pagar', nome); });
 Given('que criei a categoria de receita {string}', async ({ page }, nome) => { await criarCategoria(page, 'receber', nome); });
 When('crio a categoria de despesa {string} com o dia {int}', async ({ page }, nome, dia) => { await criarCategoria(page, 'pagar', nome, dia); });
-When('crio a categoria de despesa {string} com o dia {int} e o ícone {string}', async ({ page }, nome, dia, ico) => {
-  await irPara(page, 'categorias'); await page.click('[data-newcat="pagar"]');
-  await expect(page.locator('#cfn')).toBeFocused();
-  await page.fill('#cfn', nome); await page.fill('#cfd', String(dia)); await page.locator('#cf .cfvd > summary').click(); await page.click(`[data-pico="${ico}"]`);
-  await page.locator('#cf').getByRole('button', { name: 'Criar' }).click(); await expect(page.locator('#dlg3')).not.toBeVisible();
-});
+When('crio a categoria de despesa {string} com o dia {int} e o ícone {string}', async ({ page }, nome, dia, ico) => { await criarCategoria(page, 'pagar', nome, dia, { icone: ico }); });
 When('mudo o dia da categoria {string} para {int}', async ({ page }, nome, dia) => {
-  await irPara(page, 'categorias'); await linha(page, nome).click();
-  await page.fill('#cfd', String(dia)); await page.locator('#cf').getByRole('button', { name: 'Salvar' }).click(); await expect(page.locator('#dlg3')).not.toBeVisible();
+  const cat = new CategoriasPage(page); await cat.abrirCategoria(nome); await cat.janela.mudarDia(dia);
 });
 When('mudo o nome da categoria {string} para {string}', async ({ page }, nome, novo) => {
-  await irPara(page, 'categorias'); await linha(page, nome).click();
-  await page.fill('#cfn', novo); await page.locator('#cf').getByRole('button', { name: 'Salvar' }).click(); await expect(page.locator('#dlg3')).not.toBeVisible();
+  const cat = new CategoriasPage(page); await cat.abrirCategoria(nome); await cat.janela.mudarNome(novo);
 });
 /* a exclusão de categoria pergunta na janela do NOSSO sistema (#dlg4), nunca na do navegador: aqui lemos a pergunta e respondemos */
-async function responderExclusao(page, mem, aceitar) {
-  const dlg = page.locator('#dlg4');
-  await expect(dlg, 'o app deveria pedir confirmação antes de excluir').toBeVisible();
-  mem.pergunta = await dlg.innerText();
-  await dlg.locator(aceitar ? '[data-ch="sim"]' : '[data-ch=""]').click();
-  await expect(dlg).not.toBeVisible();
-}
 async function excluir(page, mem, nome, aceitar) {
-  await irPara(page, 'categorias'); await linha(page, nome).click();
-  await page.click('#cf [data-cdel]');
-  await responderExclusao(page, mem, aceitar);
+  const cat = new CategoriasPage(page); await cat.abrirCategoria(nome);
+  mem.pergunta = await cat.janela.excluir(aceitar);
 }
 When('excluo a categoria {string} e confirmo', async ({ page, mem }, nome) => { await excluir(page, mem, nome, true); });
 When('excluo a categoria {string} e desisto na confirmação', async ({ page, mem }, nome) => { await excluir(page, mem, nome, false); });
@@ -71,10 +58,7 @@ Then('no mês de {string} a categoria {string} também mostra o dia {int} na tel
 });
 
 When('crio a categoria de despesa {string} com o ícone {string} e a cor {string}', async ({ page }, nome, ico, cor) => {
-  await irPara(page, 'categorias'); await page.click('[data-newcat="pagar"]');
-  await expect(page.locator('#cfn')).toBeFocused();
-  await page.fill('#cfn', nome); await page.locator('#cf .cfvd > summary').click(); await page.click(`[data-pico="${ico}"]`); await page.click(`[data-pcor="${cor}"]`);
-  await page.locator('#cf').getByRole('button', { name: 'Criar' }).click(); await expect(page.locator('#dlg3')).not.toBeVisible();
+  await criarCategoria(page, 'pagar', nome, null, { icone: ico, cor });
 });
 Then('a categoria {string} aparece na lista com a cor {string}', async ({ page }, nome, cor) => {
   await irPara(page, 'categorias');
@@ -100,19 +84,10 @@ Then('os títulos da lista de categorias estão alinhados com os dados das linha
 });
 
 When('viro a categoria {string} em lançamento da categoria {string}', async ({ page }, origem, destino) => {
-  await irPara(page, 'categorias'); await linha(page, origem).click();
-  await expect(page.locator('#cf')).toBeVisible();
-  await page.locator('#cf [data-cturn]').click();
-  await expect(page.locator('#dlg2')).toBeVisible();
-  await expect(page.locator('#mgin')).toBeFocused();
-  await page.fill('#mgin', destino);
-  await page.locator('#dlg2 [data-pick]', { hasText: destino }).first().click();
-  await expect(page.locator('#mgsum')).toContainText(destino);          // a janela mostra o que vai acontecer antes de confirmar
-  await page.click('#mgok');
-  await expect(page.locator('#dlg2')).not.toBeVisible();
+  const cat = new CategoriasPage(page); await cat.abrirCategoria(origem); await cat.janela.virarLancamentoDe(destino);
 });
 
-When('abro a janela da categoria {string}', async ({ page }, nome) => { await irPara(page, 'categorias'); await linha(page, nome).click(); await expect(page.locator('#cf')).toBeVisible(); });
+When('abro a janela da categoria {string}', async ({ page }, nome) => { await new CategoriasPage(page).abrirCategoria(nome); });
 Then('os botões Mesclar, Virar lançamento e Excluir estão à vista sem precisar rolar a janela', async ({ page }) => {
   const area = await page.locator('#cf .db').boundingBox();
   for (const seletor of ['[data-cmerge]', '[data-cturn]', '[data-cdel]']) {
