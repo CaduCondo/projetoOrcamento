@@ -87,45 +87,75 @@ const ImportDialog={
         <li>Ou baixe em <b>CSV</b> / <b>Excel</b> (se vier .xlsx, abra no Excel e salve como CSV).</li><li>Se o banco só oferecer PDF, use esse mesmo PDF: o administrador vai ver que este banco ainda não é lido e pode incluir.</li></ol>
       ${f.avisado?'<p class="okmsg">✓ O administrador foi avisado (só o tipo do arquivo e o nome do banco; nenhum dado seu).</p>'
         :'<button type="button" class="btn sec sm" data-imrep>📨 Avisar o administrador (sem enviar seus dados)</button>'}</div>`},
-  draw(){const k=this.kind,its=k?this.itens():[],ks=k?impKeys(k,its):[],ja=chavesImportadas(),cartao=k==='cartao',itau=this.fonte==='itau';
-    const anos=S.anos.includes(this.y)?S.anos:[...S.anos,this.y].sort((a,b)=>a-b);
-    const fmt=n=>fmtN(Math.abs(n)),cls=n=>k==='conta'?(n<0?'neg':'pos'):(n<0?'pos':''),selItens=its.filter((_,n)=>this.sel.has(n));
-    const fonteTxt={itau:'PDF do Itaú',ofx:'OFX',csv:'planilha CSV',generico:'PDF (leitura genérica)',pluggy:'direto do banco (Meu Pluggy)'}[this.fonte]||'';
-    let resumo='';
-    if(k){const soma=selItens.reduce((s,i)=>s+i.valor,0),fa=this.fatura,somaTudo=Math.round(its.reduce((s,i)=>s+i.valor,0)*100)/100;
-      resumo=cartao
-        ?(this.fatura?`<p class="hint"><b>${its.length}</b> lançamentos encontrados · soma <b>R$ ${fmtN(somaTudo)}</b> · total da fatura <b>R$ ${fmtN(fa.total??0)}</b> ${fa.confere?'<span class="pos">✓ confere</span>':'<span class="warn">⚠ não bate: confira antes de importar</span>'}</p>
+  /* A janela é desenhada por peças com nome: cabeçalho, mês/ano, tipo do arquivo, colunas do CSV, resumo, lista e rodapé. */
+  fonteTexto(){return{itau:'PDF do Itaú',ofx:'OFX',csv:'planilha CSV',generico:'PDF (leitura genérica)',pluggy:'direto do banco (Meu Pluggy)'}[this.fonte]||''},
+  /* resumo da fatura do cartão: com o total da fatura (PDF do Itaú) confere a soma; sem ele, pede para a pessoa conferir */
+  htmlResumoCartao(its,somaTudo){const fa=this.fatura;
+    const soma=fa?`<p class="hint"><b>${its.length}</b> lançamentos encontrados · soma <b>R$ ${fmtN(somaTudo)}</b> · total da fatura <b>R$ ${fmtN(fa.total??0)}</b> ${fa.confere?'<span class="pos">✓ confere</span>':'<span class="warn">⚠ não bate: confira antes de importar</span>'}</p>
           <p class="hint">Entram só “compras e saques” e “internacionais” (e o repasse de IOF, que faz parte do total). Compras parceladas das próximas faturas ficam de fora.</p>`
-              :`<p class="hint"><b>${its.length}</b> lançamentos · soma <b>R$ ${fmtN(somaTudo)}</b>. <b>Confira com o total da sua fatura</b> antes de importar. Pagamentos da fatura anterior vêm desmarcados.</p>`)
-          +`<p class="hint">Vão para a categoria <b>${esc(CARTAO_CAT)}</b> como <b>previstos</b>; depois você marca o que foi pago.</p>`
-        :`<p class="hint">Entram só as movimentações de <b>${MESES[this.m].toLowerCase()}/${this.y}</b>: <b>${its.length}</b> linha(s) (${this.all.length-extratoDoMes(this.all,this.y,this.m).length} de outros meses ficam de fora; rendimentos automáticos do saldo viram um só lançamento). <b>Entradas</b> vão para <b>${esc(MOV_CAT)}</b> em <b>Receitas</b> e <b>saídas</b> para a de <b>Despesas</b>, como realizadas; depois você leva cada uma para a categoria certa.</p>
-          <p class="hint">O pagamento da fatura do cartão vem desmarcado porque o cartão já está na categoria <b>${esc(CARTAO_CAT)}</b> (marcar de novo contaria em dobro).</p>`;
-      if(selItens.length!==its.length)resumo+=`<p class="hint">${its.filter((it,n)=>this.jaFoi(it,ks[n],ja)).length?`${its.filter((it,n)=>this.jaFoi(it,ks[n],ja)).length} já importado(s) antes ficam de fora. `:''}Marcados: <b>${selItens.length}</b> de ${its.length}${cartao?'':` · saldo dos marcados R$ ${fmtN(Math.round(soma*100)/100)}`}.</p>`}
-    const c=this.csv,cab=c?(c.rows[c.map.header]||[]):[],colOpt=sel=>cab.map((h,i)=>`<option value="${i}" ${i===sel?'selected':''}>${esc(String(h).trim()||'Coluna '+(i+1))}</option>`).join('');
+              :`<p class="hint"><b>${its.length}</b> lançamentos · soma <b>R$ ${fmtN(somaTudo)}</b>. <b>Confira com o total da sua fatura</b> antes de importar. Pagamentos da fatura anterior vêm desmarcados.</p>`;
+    return soma+`<p class="hint">Vão para a categoria <b>${esc(CARTAO_CAT)}</b> como <b>previstos</b>; depois você marca o que foi pago.</p>`},
+  htmlResumoConta(its){
+    return`<p class="hint">Entram só as movimentações de <b>${MESES[this.m].toLowerCase()}/${this.y}</b>: <b>${its.length}</b> linha(s) (${this.all.length-extratoDoMes(this.all,this.y,this.m).length} de outros meses ficam de fora; rendimentos automáticos do saldo viram um só lançamento). <b>Entradas</b> vão para <b>${esc(MOV_CAT)}</b> em <b>Receitas</b> e <b>saídas</b> para a de <b>Despesas</b>, como realizadas; depois você leva cada uma para a categoria certa.</p>
+          <p class="hint">O pagamento da fatura do cartão vem desmarcado porque o cartão já está na categoria <b>${esc(CARTAO_CAT)}</b> (marcar de novo contaria em dobro).</p>`},
+  /* "Marcados: X de Y" só aparece quando nem tudo está marcado */
+  htmlMarcados(its,ks,ja,selItens){const cartao=this.kind==='cartao',jaForam=its.filter((it,n)=>this.jaFoi(it,ks[n],ja)).length,soma=selItens.reduce((s,i)=>s+i.valor,0);
+    return`<p class="hint">${jaForam?`${jaForam} já importado(s) antes ficam de fora. `:''}Marcados: <b>${selItens.length}</b> de ${its.length}${cartao?'':` · saldo dos marcados R$ ${fmtN(Math.round(soma*100)/100)}`}.</p>`},
+  htmlResumo(its,ks,ja,selItens){
+    const somaTudo=Math.round(its.reduce((s,i)=>s+i.valor,0)*100)/100;
+    let resumo=this.kind==='cartao'?this.htmlResumoCartao(its,somaTudo):this.htmlResumoConta(its);
+    if(selItens.length!==its.length)resumo+=this.htmlMarcados(its,ks,ja,selItens);
+    return resumo},
+  /* uma linha da lista: caixinha, data, descrição (com o motivo de estar de fora) e valor */
+  htmlLinha(it,n,ks,ja){const k=this.kind,jaFoi=this.jaFoi(it,ks[n],ja),fmt=v=>fmtN(Math.abs(v)),cls=v=>k==='conta'?(v<0?'neg':'pos'):(v<0?'pos':'');
+    const motivo=jaFoi?' <i>(já importado)</i>':it.rend&&ja.has(ks[n])?' <i>(atualiza a soma já importada)</i>':this.fora(it)?' <i>(pagamento da fatura)</i>':'';
+    return`<label class="imrow ${jaFoi?'ja':''}"><input type="checkbox" data-imsel="${n}" ${this.sel.has(n)?'checked':''} ${jaFoi?'disabled':''}>
+          <span class="imd">${it.dia?String(it.dia).padStart(2,'0')+'/'+String(it.mes).padStart(2,'0'):''}</span><span class="imn">${esc(it.desc)}${motivo}</span>
+          <span class="imv ${cls(it.valor)}">${it.valor<0?'-':''}${fmt(it.valor)}</span></label>`},
+  htmlTipoDoArquivo(){const k=this.kind;
+    return this.kindFixo?'':`<div class="row imk"><span class="sub">Este arquivo é:</span><label class="radio"><input type="radio" name="imk" value="conta" ${k==='conta'?'checked':''}> Extrato da conta</label><label class="radio"><input type="radio" name="imk" value="cartao" ${k==='cartao'?'checked':''}> Fatura do cartão</label></div>`},
+  /* CSV de banco: a pessoa confere/ajusta quais colunas são data, descrição e valor, e se inverte os sinais */
+  htmlColunasCsv(){const c=this.csv;if(!c)return'';const cartao=this.kind==='cartao',cab=c.rows[c.map.header]||[];
+    const opcoes=sel=>cab.map((h,i)=>`<option value="${i}" ${i===sel?'selected':''}>${esc(String(h).trim()||'Coluna '+(i+1))}</option>`).join('');
+    return`<div class="immap"><span class="sub">Confira as colunas:</span>
+          <label class="f">Data<select id="imcd">${opcoes(c.map.data)}</select></label><label class="f">Descrição<select id="imcs">${opcoes(c.map.desc)}</select></label><label class="f">Valor<select id="imcv">${opcoes(c.map.valor)}</select></label>
+          <label class="radio"><input type="checkbox" id="iminv" ${c.inverter?'checked':''}> Inverter sinais (${cartao?'compras aparecem negativas no arquivo':'gastos aparecem positivos no arquivo'})</label></div>`},
+  htmlMesAno(){const anos=S.anos.includes(this.y)?S.anos:[...S.anos,this.y].sort((a,b)=>a-b);
+    return`<div class="row"><label class="f">Mês em que vai entrar<select id="imm">${MESES.map((n,i)=>`<option value="${i}" ${i===this.m?'selected':''}>${n}</option>`).join('')}</select></label>
+       <label class="f">Ano<select id="imy">${anos.map(a=>`<option ${a===this.y?'selected':''}>${a}</option>`).join('')}</select></label></div>`},
+  /* tudo o que só existe depois de o arquivo ser lido (tipo, colunas, resumo e lista de lançamentos) */
+  htmlArquivoLido(its,ks,ja,selItens){const k=this.kind,fonteTxt=this.fonteTexto();
+    return`<div class="sub"><b>${k==='cartao'?'Fatura do cartão':'Extrato da conta'}</b>${this.banco?' · '+esc(this.banco):''}${fonteTxt?' · '+fonteTxt:''}${this.nome?' · '+esc(this.nome):''}</div>
+       ${this.htmlTipoDoArquivo()}
+       ${this.htmlColunasCsv()}
+       ${this.fonte==='generico'?'<p class="hint warn">Leitura genérica: este banco ainda não tem leitura própria. Confira cada linha antes de importar e desmarque o que não for lançamento.</p>':''}
+       ${this.htmlResumo(its,ks,ja,selItens)}
+       <div class="imlist">${its.map((it,n)=>this.htmlLinha(it,n,ks,ja)).join('')||'<p class="hint">Nada deste mês neste arquivo.</p>'}</div>`},
+  htmlRodape(selItens){const k=this.kind;
+    return`<div class="df">${this.fonte==='pluggy'&&BankDialog.dados?'<button type="button" class="btn sec" data-imback>← Voltar</button>':'<button type="button" class="btn dan" data-cclose>Cancelar</button>'}<button type="button" class="btn" data-imgo ${k&&selItens.length?'':'disabled'}>Importar ${selItens.length||''} ${selItens.length===1?'item':'itens'}</button></div>`},
+  draw(){const k=this.kind,its=k?this.itens():[],ks=k?impKeys(k,its):[],ja=chavesImportadas(),selItens=its.filter((_,n)=>this.sel.has(n));
     dlg3.innerHTML=`<form id="imf" novalidate>
      <div class="dh"><div><h3>📥 Importar arquivo</h3><div class="sub">O arquivo é lido aqui no seu aparelho; nada é enviado para fora.</div></div><button type="button" class="btn sec" data-cclose>Fechar</button></div>
      <div class="db">
       <label class="f">Extrato ou fatura de qualquer banco (OFX, CSV ou PDF), planilha do app ou backup (.json)<input type="file" id="imfile" accept=".pdf,.ofx,.qfx,.csv,.txt,.json,application/pdf,text/csv,application/json,application/x-ofx"></label>
-      <div class="row"><label class="f">Mês em que vai entrar<select id="imm">${MESES.map((n,i)=>`<option value="${i}" ${i===this.m?'selected':''}>${n}</option>`).join('')}</select></label>
-       <label class="f">Ano<select id="imy">${anos.map(a=>`<option ${a===this.y?'selected':''}>${a}</option>`).join('')}</select></label></div>
+      ${this.htmlMesAno()}
       <div class="err" id="imerr" role="alert">${esc(this.erro)}</div>
       ${this.falha?this.falhaHtml():''}
-      ${k?`<div class="sub"><b>${cartao?'Fatura do cartão':'Extrato da conta'}</b>${this.banco?' · '+esc(this.banco):''}${fonteTxt?' · '+fonteTxt:''}${this.nome?' · '+esc(this.nome):''}</div>
-       ${this.kindFixo?'':`<div class="row imk"><span class="sub">Este arquivo é:</span><label class="radio"><input type="radio" name="imk" value="conta" ${k==='conta'?'checked':''}> Extrato da conta</label><label class="radio"><input type="radio" name="imk" value="cartao" ${cartao?'checked':''}> Fatura do cartão</label></div>`}
-       ${c?`<div class="immap"><span class="sub">Confira as colunas:</span>
-          <label class="f">Data<select id="imcd">${colOpt(c.map.data)}</select></label><label class="f">Descrição<select id="imcs">${colOpt(c.map.desc)}</select></label><label class="f">Valor<select id="imcv">${colOpt(c.map.valor)}</select></label>
-          <label class="radio"><input type="checkbox" id="iminv" ${c.inverter?'checked':''}> Inverter sinais (${cartao?'compras aparecem negativas no arquivo':'gastos aparecem positivos no arquivo'})</label></div>`:''}
-       ${this.fonte==='generico'?'<p class="hint warn">Leitura genérica: este banco ainda não tem leitura própria. Confira cada linha antes de importar e desmarque o que não for lançamento.</p>':''}
-       ${resumo}
-       <div class="imlist">${its.map((it,n)=>`<label class="imrow ${this.jaFoi(it,ks[n],ja)?'ja':''}"><input type="checkbox" data-imsel="${n}" ${this.sel.has(n)?'checked':''} ${this.jaFoi(it,ks[n],ja)?'disabled':''}>
-          <span class="imd">${it.dia?String(it.dia).padStart(2,'0')+'/'+String(it.mes).padStart(2,'0'):''}</span><span class="imn">${esc(it.desc)}${this.jaFoi(it,ks[n],ja)?' <i>(já importado)</i>':it.rend&&ja.has(ks[n])?' <i>(atualiza a soma já importada)</i>':this.fora(it)?' <i>(pagamento da fatura)</i>':''}</span>
-          <span class="imv ${cls(it.valor)}">${it.valor<0?'-':''}${fmt(it.valor)}</span></label>`).join('')||'<p class="hint">Nada deste mês neste arquivo.</p>'}</div>`:''}
+      ${k?this.htmlArquivoLido(its,ks,ja,selItens):''}
      </div>
-     <div class="df">${this.fonte==='pluggy'&&BankDialog.dados?'<button type="button" class="btn sec" data-imback>← Voltar</button>':'<button type="button" class="btn dan" data-cclose>Cancelar</button>'}<button type="button" class="btn" data-imgo ${k&&selItens.length?'':'disabled'}>Importar ${selItens.length||''} ${selItens.length===1?'item':'itens'}</button></div></form>`},
+     ${this.htmlRodape(selItens)}</form>`},
+  /* frase do resultado: o que entrou, onde, e os avisos (rendimentos atualizados, automações, repetidos, itens à mão que continuam somando) */
+  mensagemDoResultado(r,antes){
+    const onde=r.cats.map(c=>c.nome+(this.kind==='conta'?(c.tipo==='receber'?' (Receitas)':' (Despesas)'):'')).join(' e ');
+    return`${r.novos} item(ns) importado(s) em “${onde}” (${MESES[this.m].toLowerCase()}/${this.y})`
+      +(r.atualizados?`; rendimentos atualizados`:'')
+      +(r.auto?`; ${r.auto} já foram para a categoria certa pelas suas automações`:'')
+      +(r.repetidos?`; ${r.repetidos} já existiam`:'')
+      +(antes?`. Atenção: já havia ${antes} item(ns) lançado(s) à mão nesta categoria, que continuam somando`:'')+'.'},
   go(){const its=this.itens().filter((_,n)=>this.sel.has(n));if(!its.length)return;
     const antes=this.kind==='cartao'?(cellOf(ensureMonthCatPeek(this.kind,this.y,this.m),this.y,this.m)?.items.filter(i=>!i.imp).length||0):0;
     const r=importStatement(this.kind,its,this.y,this.m);save();
-    const msg=`${r.novos} item(ns) importado(s) em “${r.cats.map(c=>c.nome+(this.kind==='conta'?(c.tipo==='receber'?' (Receitas)':' (Despesas)'):'')).join(' e ')}” (${MESES[this.m].toLowerCase()}/${this.y})${r.atualizados?`; rendimentos atualizados`:''}${r.auto?`; ${r.auto} já foram para a categoria certa pelas suas automações`:''}${r.repetidos?`; ${r.repetidos} já existiam`:''}${antes?`. Atenção: já havia ${antes} item(ns) lançado(s) à mão nesta categoria, que continuam somando`:''}.`;
+    const msg=this.mensagemDoResultado(r,antes);
     if(this.fonte==='pluggy'&&BankDialog.dados){BankDialog.feitos.push(msg);BankDialog.erro='';BankDialog.mes=this.m;BankDialog.ano=this.y;BankDialog.draw();render();return}   // Buscar do banco: volta para escolher a próxima conta/mês sem recomeçar
     dlg3.close();snackbar(msg,null,null,14000)},
   /* abre o arquivo escolhido conforme o tipo */

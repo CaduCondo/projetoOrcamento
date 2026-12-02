@@ -805,3 +805,43 @@ test('janela de itens: item do cartão levado para outra categoria mostra "Desfa
   assert.equal(app.ev(`cellOf('${c}',${y},${m}).items.length`), 1, 'o item do cartão continua aqui');
   app.close();
 });
+
+test('importar fatura (CSV): a mensagem do resultado diz o que entrou e onde, e avisa dos itens lançados à mão que continuam somando', async () => {
+  const app = openApp({ html });
+  await entrar(app);
+  const csv = 'Data;Descrição;Valor\n03/10/2026;Mercado Bom;-45,90\n05/10/2026;Padaria Central;-12,10';
+  app.ev('selY=2026;selM=9'); app.ev('ImportDialog.open()');
+  app.ev(`ImportDialog.setCsv(parseCsv(${JSON.stringify(csv)}),'fatura.csv')`);
+  assert.equal(app.$$('#dlg3 .imrow').length, 2, 'a lista mostra as duas compras');
+  app.click('#dlg3 [data-imgo]');
+  assert.match(app.$('#snack').textContent, /^2 item\(ns\) importado\(s\) em “CC Itaú” \(outubro\/2026\)\.$/, 'mensagem simples: quantos, onde e quando');
+  /* uma compra lançada à mão na categoria: o aviso aparece na próxima importação */
+  const cc = app.ev("S.cats.find(c=>c.nome==='CC Itaú').id");
+  app.ev(`ens('${cc}',2026,9).items.push({v:7,d:'lançada à mão',ok:false})`);
+  app.ev('ImportDialog.open()');
+  app.ev(`ImportDialog.setCsv(parseCsv(${JSON.stringify(csv.replace('Padaria Central', 'Padaria Nova').replace('Mercado Bom', 'Loja Nova'))}),'fatura-2.csv')`);
+  app.click('#dlg3 [data-imgo]');
+  assert.match(app.$('#snack').textContent, /Atenção: já havia 1 item\(ns\) lançado\(s\) à mão nesta categoria, que continuam somando\.$/);
+  app.close();
+});
+
+test('importar CSV: resumo "Marcados X de Y", itens já importados ficam de fora e o rótulo de inverter sinais muda com o tipo', async () => {
+  const app = openApp({ html });
+  await entrar(app);
+  const csv = 'Data;Descrição;Valor\n03/10/2026;Mercado Bom;-45,90\n05/10/2026;Padaria Central;-12,10';
+  app.ev('selY=2026;selM=9'); app.ev('ImportDialog.open()');
+  app.ev(`ImportDialog.setCsv(parseCsv(${JSON.stringify(csv)}),'fatura.csv')`);
+  assert.match(app.$('#iminv').closest('label').textContent, /compras aparecem negativas no arquivo/, 'fatura de cartão: rótulo de compras');
+  assert.ok(!/Marcados:/.test(app.$('#dlg3').textContent), 'tudo marcado: não mostra "Marcados"');
+  app.click('#dlg3 [data-imgo]');
+  /* o mesmo arquivo de novo, com uma compra nova: as duas antigas ficam de fora */
+  app.ev('ImportDialog.open()');
+  app.ev(`ImportDialog.setCsv(parseCsv(${JSON.stringify(csv + '\n06/10/2026;Compra Nova;-9,00')}),'fatura.csv')`);
+  assert.equal(app.$$('#dlg3 .imrow.ja').length, 2, 'as duas compras já importadas aparecem como "já importado"');
+  assert.equal(app.$$('#dlg3 .imrow.ja input:disabled').length, 2, 'e não dá para marcar de novo');
+  assert.match(app.$('#dlg3 .imlist').previousElementSibling.textContent, /2 já importado\(s\) antes ficam de fora\. Marcados: 1 de 3\./);
+  /* extrato de conta: outro rótulo e o saldo dos marcados */
+  app.ev("ImportDialog.kindFixo=false;ImportDialog.kind='conta';ImportDialog.recalcCsv()");
+  assert.match(app.$('#iminv').closest('label').textContent, /gastos aparecem positivos no arquivo/, 'extrato: rótulo de gastos');
+  app.close();
+});
