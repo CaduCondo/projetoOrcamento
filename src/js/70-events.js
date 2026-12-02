@@ -10,12 +10,16 @@ async function confirmDeleteCat(id){const c=catById(id),nl=catStats()[id]?.n||0;
   if(await confirmAsync(nl?`Excluir “${c.nome}” e os ${nl} lançamentos dela (em todos os anos)? Para juntar com outra categoria, use Mesclar.`:`Excluir “${c.nome}”?`,'Excluir','Cancelar','Excluir categoria')){deleteCat(id);save();render()}}
 function exportBackup(){download(`orcamento-backup-${new Date().toISOString().slice(0,10)}.json`,JSON.stringify(S,null,1),'application/json')}
 function exportCsv(){download(`meu-orcamento-${new Date().toISOString().slice(0,10)}.csv`,csvFileText(S),'text/csv;charset=utf-8')}
+/* as 3 escolhas ao carregar um arquivo (CSV do app ou backup .json) */
+const OPCOES_CARREGAR=[{id:'substituir',label:'Substituir todos os meus dados pelos do arquivo',cls:''},{id:'juntar',label:'Juntar: os anos do arquivo substituem os mesmos anos daqui',cls:'sec'},{id:'',label:'Cancelar',cls:'dan'}];
+/* "Substituir": os dados do arquivo viram os dados da conta (e, se for arquivo no aparelho, o arquivo passa a valer como sincronizado) */
+function substituirTudoPor(estado,mensagem){S=estado;initSelection();if(backend.store instanceof DeviceStore)backend.store.fileSynced=true;save();render();snackbar(mensagem)}
 /* carrega um CSV do Meu Orçamento: substitui tudo ou junta os anos do arquivo */
 async function importCsvFile(file,input){
   try{const{state}=csvToState(await file.text());
     const ch=await askChoice({titulo:'Carregar este arquivo',texto:`<p>O arquivo tem lançamentos de <b>${state.anos.join(', ')}</b>.</p>`,
-      opcoes:[{id:'substituir',label:'Substituir todos os meus dados pelos do arquivo',cls:''},{id:'juntar',label:'Juntar: os anos do arquivo substituem os mesmos anos daqui',cls:'sec'},{id:'',label:'Cancelar',cls:'dan'}]});
-    if(ch==='substituir'){S=state;initSelection();if(backend.store instanceof DeviceStore)backend.store.fileSynced=true;save();render();snackbar('Arquivo carregado.')}
+      opcoes:OPCOES_CARREGAR});
+    if(ch==='substituir')substituirTudoPor(state,'Arquivo carregado.')
     else if(ch==='juntar'){applyImport({anos:state.anos,saldoIni:state.saldoIni,cats:state.cats,data:state.data});save();render();snackbar('Anos do arquivo juntados aos seus dados.')}
   }catch(e){await avisar(e.message)}finally{input.value=''}}
 async function mergeImport(o){const clash=importClashYears(o);
@@ -27,8 +31,8 @@ async function importJsonFile(file,input){
     if(!o||!o.cats||!o.data)return avisar('Este arquivo .json não é um backup do Meu Orçamento.');
     const anos=o.anos||[...new Set(Object.keys(o.data).map(k=>parseKey(k).y))].sort(),clash=importClashYears({...o,anos});
     const ch=await askChoice({titulo:'Carregar este backup',texto:`<p>O arquivo tem dados de <b>${anos.join(', ')||'—'}</b>.</p>${clash.length?`<p class="hint">Se juntar: ${clash.join(', ')} já têm lançamentos aqui e serão substituídos pelos do arquivo.</p>`:''}`,
-      opcoes:[{id:'substituir',label:'Substituir todos os meus dados pelos do arquivo',cls:''},{id:'juntar',label:'Juntar: os anos do arquivo substituem os mesmos anos daqui',cls:'sec'},{id:'',label:'Cancelar',cls:'dan'}]});
-    if(ch==='substituir'){S=mig(o);initSelection();if(backend.store instanceof DeviceStore)backend.store.fileSynced=true;save();render();snackbar('Backup carregado.')}
+      opcoes:OPCOES_CARREGAR});
+    if(ch==='substituir')substituirTudoPor(mig(o),'Backup carregado.')
     else if(ch==='juntar'){applyImport({anos,saldoIni:o.saldoIni||{},cats:o.cats,data:o.data});save();render();snackbar('Anos do arquivo juntados aos seus dados.')}
   }finally{if(input)input.value=''}}
 
@@ -85,29 +89,42 @@ function alternarOrdemMes(tipo,col){const o=mesSort[tipo];
   render()}
 
 /* ---- cliques ---- */
-app.addEventListener('click',e=>{const t=e.target;let b;
-  if(b=t.closest('[data-lm]')){loginMode=b.dataset.lm;render()}
-  else if(b=t.closest('[data-modo]')){modo=b.dataset.modo;render()}
-  else if(b=t.closest('[data-m]')){selM=+b.dataset.m;render()}
-  else if(b=t.closest('[data-open]')){const{c,y,m}=parseKey(b.dataset.open);hideTip();openCell(c,y,m)}
-  else if(b=t.closest('[data-la]')){S[b.dataset.la].push({nome:'Novo item',valor:0});save();render()}
-  else if(b=t.closest('[data-ld]')){const[k,i]=b.dataset.ld.split('|');S[k].splice(+i,1);save();render()}
-  else if(b=t.closest('[data-cf]')){const[k,v]=b.dataset.cf.split('|');catUI[k]=v;catUI.lim=40;render()}
-  else if(t.closest('[data-cmore]')){catUI.lim+=40;renderCatList()}
-  else if(b=t.closest('[data-cmerge]'))MergeDialog.open(b.dataset.cmerge)
-  else if(b=t.closest('[data-newcat]'))CategoryDialog.openNew(b.dataset.newcat)
-  else if(b=t.closest('[data-csort]'))alternarOrdemCategorias(b.dataset.csort)
-  else if(b=t.closest('[data-sort]'))alternarOrdemMes(...b.dataset.sort.split('|'))
-  else if(t.closest('[data-import]'))ImportDialog.open()
-  else if(t.closest('[data-bank]'))BankDialog.open()
-  else if(t.closest('[data-reset]'))zerarDados()
-  else if(b=t.closest('[data-errdel]')){backend.deleteError(b.dataset.errdel).then(fillErrors).catch(e=>avisar(e.message))}
-  else if(t.closest('[data-errclear]')){confirmAsync('Apagar todos os registros de erro?','Apagar tudo','Cancelar','Apagar registros').then(ok=>{if(ok)backend.listErrors().then(l=>Promise.all(l.map(e=>backend.deleteError(e.id)))).then(fillErrors).catch(e=>avisar(e.message))})}
-  else if(b=t.closest('[data-usecat]'))UseCategoryDialog.open(b.dataset.usecat)
-  else if(b=t.closest('[data-cedit]'))CategoryDialog.openEdit(b.dataset.cedit)
-  else if(b=t.closest('[data-cdel]'))confirmDeleteCat(b.dataset.cdel)
-  else if(t.id==='bk')exportBackup()
-  else if(t.id==='csv')exportCsv()});
+/* ações dos botões da tela (cada uma recebe o botão clicado) */
+const abrirCelula=b=>{const{c,y,m}=parseKey(b.dataset.open);hideTip();openCell(c,y,m)};
+const acrescentarLinha=b=>{S[b.dataset.la].push({nome:'Novo item',valor:0});save();render()};          // Patrimônio: "＋ Adicionar"
+const removerLinha=b=>{const[k,i]=b.dataset.ld.split('|');S[k].splice(+i,1);save();render()};               // Patrimônio: "✕"
+const mudarFiltroCategorias=b=>{const[k,v]=b.dataset.cf.split('|');catUI[k]=v;catUI.lim=40;render()};
+const mostrarMaisCategorias=()=>{catUI.lim+=40;renderCatList()};
+const marcarErroResolvido=b=>backend.deleteError(b.dataset.errdel).then(fillErrors).catch(e=>avisar(e.message));
+async function apagarTodosOsErros(){
+  if(!await confirmAsync('Apagar todos os registros de erro?','Apagar tudo','Cancelar','Apagar registros'))return;
+  try{const l=await backend.listErrors();await Promise.all(l.map(e=>backend.deleteError(e.id)));await fillErrors()}catch(e){avisar(e.message)}}
+
+/* Quem responde a cada clique: [seletor, ação]. Vale o PRIMEIRO seletor que casar com o clique (a ordem importa). */
+const CLIQUES=[
+  ['[data-lm]',b=>{loginMode=b.dataset.lm;render()}],
+  ['[data-modo]',b=>{modo=b.dataset.modo;render()}],
+  ['[data-m]',b=>{selM=+b.dataset.m;render()}],
+  ['[data-open]',abrirCelula],
+  ['[data-la]',acrescentarLinha],
+  ['[data-ld]',removerLinha],
+  ['[data-cf]',mudarFiltroCategorias],
+  ['[data-cmore]',mostrarMaisCategorias],
+  ['[data-cmerge]',b=>MergeDialog.open(b.dataset.cmerge)],
+  ['[data-newcat]',b=>CategoryDialog.openNew(b.dataset.newcat)],
+  ['[data-csort]',b=>alternarOrdemCategorias(b.dataset.csort)],
+  ['[data-sort]',b=>alternarOrdemMes(...b.dataset.sort.split('|'))],
+  ['[data-import]',()=>ImportDialog.open()],
+  ['[data-bank]',()=>BankDialog.open()],
+  ['[data-reset]',zerarDados],
+  ['[data-errdel]',marcarErroResolvido],
+  ['[data-errclear]',apagarTodosOsErros],
+  ['[data-usecat]',b=>UseCategoryDialog.open(b.dataset.usecat)],
+  ['[data-cedit]',b=>CategoryDialog.openEdit(b.dataset.cedit)],
+  ['[data-cdel]',b=>confirmDeleteCat(b.dataset.cdel)]];
+app.addEventListener('click',e=>{const t=e.target;
+  for(const[seletor,acao]of CLIQUES){const b=t.closest(seletor);if(b){acao(b);return}}
+  if(t.id==='bk')exportBackup();else if(t.id==='csv')exportCsv()});
 
 /* ---- formulários ---- */
 app.addEventListener('submit',e=>{e.preventDefault();
@@ -121,9 +138,8 @@ app.addEventListener('change',e=>{const t=e.target,d=t.dataset;
   else if(d.ln){const[k,i]=d.ln.split('|');S[k][i].nome=t.value;save()}
   else if(d.lv){const[k,i]=d.lv.split('|');S[k][i].valor=parseV(t.value);save();render()}
   });
-/* o título das colunas também ordena pelo teclado */
-app.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.matches?.('th[data-sort]')){e.preventDefault();e.target.click()}});
-app.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.matches?.('[data-csort]')){e.preventDefault();e.target.click()}});
+/* o título das colunas (Mês e Categorias) também ordena pelo teclado */
+app.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.matches?.('th[data-sort],[data-csort]')){e.preventDefault();e.target.click()}});
 
 /* só fora da produção: volta a conta ao começo (digitar APAGAR evita clique sem querer) */
 async function zerarDados(){if(ENV==='prod'||readOnly)return;
