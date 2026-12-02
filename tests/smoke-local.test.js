@@ -845,3 +845,76 @@ test('importar CSV: resumo "Marcados X de Y", itens já importados ficam de fora
   assert.match(app.$('#iminv').closest('label').textContent, /gastos aparecem positivos no arquivo/, 'extrato: rótulo de gastos');
   app.close();
 });
+
+/* ---- cliques da tela que ainda não tinham teste (rede de segurança para organizar o 70-events.js) ---- */
+test('Patrimônio: "＋ Adicionar" cria uma linha nova e "✕" remove só aquela linha', async () => {
+  const app = openApp({ html });
+  await entrar(app);
+  app.click('[data-tab="pat"]');
+  const antes = app.ev('S.saldos.length');
+  app.click('[data-la="saldos"]'); app.click('[data-la="saldos"]');
+  assert.equal(app.ev('S.saldos.length'), antes + 2, 'duas linhas novas');
+  assert.equal(app.ev('S.saldos[S.saldos.length-1].nome'), 'Novo item');
+  app.ev(`S.saldos[${antes}].nome='primeira'`); app.ev(`S.saldos[${antes + 1}].nome='segunda'`); app.ev('render()');
+  app.click(`[data-ld="saldos|${antes}"]`);
+  assert.equal(app.ev('S.saldos.length'), antes + 1);
+  assert.equal(app.ev(`S.saldos[${antes}].nome`), 'segunda', 'removeu só a "primeira"');
+  app.close();
+});
+
+test('Categorias: "Mostrar mais" amplia a lista de 40 em 40', async () => {
+  const app = openApp({ html });
+  await entrar(app);
+  app.ev("for(let i=0;i<50;i++)S.cats.push(makeCat('pagar','Cat '+String(i).padStart(2,'0')))");
+  app.ev("catUI.filtro='todas'"); app.click('[data-tab="cat"]');
+  assert.equal(app.$$('#cl [data-cedit]').length, 40, 'começa com 40');
+  assert.ok(app.$('[data-cmore]'), 'oferece mostrar mais');
+  app.click('[data-cmore]');
+  assert.ok(app.$$('#cl [data-cedit]').length > 40, 'agora mostra mais de 40');
+  assert.equal(app.$('[data-cmore]'), null, 'e some quando já mostra tudo');
+  app.close();
+});
+
+test('Ajustes: "Apagar todos" os registros de erro pede confirmação e só apaga se confirmar', async () => {
+  const app = openApp({ html });
+  await entrar(app);
+  app.ev("ImportDialog.open();ImportDialog.fail('csv','Banco A','motivo um',{})"); await app.sleep(50);
+  app.ev("ImportDialog.fail('ofx','Banco B','motivo dois',{})"); await app.sleep(50);
+  app.click('[data-cclose]'); app.click('[data-tab="aj"]');
+  await app.waitFor(() => app.$$('#errl .erow').length >= 2, 2000, 'dois registros');
+  app.click('#errl [data-errclear]');
+  await app.waitFor(() => app.$('#dlg4').hasAttribute('open'), 2000, 'pede confirmação'); app.choose('');
+  await app.sleep(50);
+  assert.ok(app.$$('#errl .erow').length >= 2, 'cancelou: os registros continuam');
+  app.click('#errl [data-errclear]');
+  await app.waitFor(() => app.$('#dlg4').hasAttribute('open'), 2000, 'pede confirmação de novo'); app.choose('sim');
+  await app.waitFor(() => /Nenhum erro registrado/.test(app.$('#errl').textContent), 2000, 'tudo apagado');
+  app.close();
+});
+
+test('carregar CSV com "Substituir": os dados viram os do arquivo e a tela vai para um ano que existe nele', async () => {
+  const app = openApp({ html });
+  await entrar(app);
+  const csv = app.ev("(()=>{const o=structuredClone(S);o.anos=[2031];o.data={};o.saldoIni={};return csvFileText(o)})()");
+  assert.ok(!app.ev('S.anos.includes(2031)'), 'antes: o ano 2031 não existe aqui');
+  app.click('[data-tab="aj"]'); app.click('[data-import]'); app.chooseFile('#imfile', csv);
+  await app.waitFor(() => app.$('#dlg4').hasAttribute('open'), 2000, 'pergunta substituir ou juntar'); app.choose('substituir');
+  await app.waitFor(() => app.ev('S.anos.includes(2031)'), 2000, 'substituiu');
+  assert.equal(app.ev('selY'), 2031, 'a tela foi para o ano do arquivo (não fica num ano que não existe mais)');
+  assert.equal(app.ev('S.anos.length'), 1);
+  app.close();
+});
+
+test('teclado: Enter nos títulos das colunas ordena (tela Mês e página Categorias)', async () => {
+  const app = openApp({ html });
+  await entrar(app);
+  app.click('[data-tab="mes"]');
+  const antesMes = app.ev("JSON.stringify(mesSort.pagar)");
+  app.key('th[data-sort="pagar|nome"]', 'Enter');
+  assert.notEqual(app.ev("JSON.stringify(mesSort.pagar)"), antesMes, 'Enter no título do Mês mudou a ordem');
+  app.click('[data-tab="cat"]');
+  const antesCat = app.ev('catUI.col+catUI.dir');
+  app.key('[data-csort="nome"]', 'Enter');
+  assert.notEqual(app.ev('catUI.col+catUI.dir'), antesCat, 'Enter no título de Categorias mudou a ordem');
+  app.close();
+});
