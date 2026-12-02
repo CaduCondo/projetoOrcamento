@@ -35,6 +35,7 @@ function openApp(opts) {
       /* janelinhas NATIVAS do navegador são proibidas no app (tudo usa o layout do sistema): se alguma for chamada, o teste cai na hora */
       for (const nome of ['confirm', 'alert', 'prompt']) w[nome] = (...a) => { throw new Error(`${nome}() nativo do navegador foi chamado (${String(a[0]).slice(0, 80)}): use askChoice, askText, confirmAsync ou avisar`); };
       w.Element.prototype.scrollIntoView = function () {};
+      w.scrollTo = function () {};        // jsdom não rola a página (o app devolve a rolagem depois de refazer a tela)
       w.HTMLDialogElement.prototype.showModal = function () { this.setAttribute('open', ''); };
       w.HTMLDialogElement.prototype.close = function () { this.removeAttribute('open'); this.dispatchEvent(new w.Event('close')); };
       w.URL.createObjectURL = () => 'blob:fake';

@@ -376,3 +376,11 @@ Sem mudar nenhum comportamento. O arquivo dos cliques e eventos tinha a lógica 
 
 ### 5.44 Dependências de desenvolvimento com falha crítica (issue #92)
 Em 01/12/2026 o `npm audit` passou a acusar 2 falhas **críticas** em pacotes das ferramentas de teste (`cross-spawn`, `websocket-driver`; não vão para o site, que tem 0 vulnerabilidades). Corrigido com `npm audit fix` (só o `package-lock.json`, sem trocar versão principal de nada). As 15 "altas" restantes são do `firebase-tools`/`@firebase/rules-unit-testing` e só têm correção que quebra compatibilidade: seguem no resumo semanal e no Dependabot, sem reprovar (regra já combinada).
+
+### 5.45 Refatoração gradual, 2ª etapa: janela de itens do mês (`52-dialog-cell.js`) (issue #58)
+Sem mudar comportamento. A janela de itens de uma categoria no mês tinha um desenho de **928 caracteres numa linha só**.
+- `drawDlg` agora monta a janela por peças com nome: `htmlCabecalho`, `htmlItem`/`htmlItens`, `htmlNovoItem`, `htmlHistorico`, `htmlTotais`, `htmlTirarDoMes`. Os dois botões repetidos dos itens importados viraram `botoesDoItem`. As ações dos botões viraram funções (`marcarTodos`, `alternarInformativo`, `copiarDoMesAnterior`, `desfazerLigacaoCartao`).
+- Medido: maior linha do arquivo 928 → 443 caracteres; linhas acima de 200: 16 → 13 (o arquivo ganhou linhas porque as peças agora têm nome e comentário).
+- **Lacuna achada e fechada:** "Copiar do mês anterior" e "Desfazer" do cartão não tinham teste nenhum; ganharam dois testes de lógica (`smoke-local`), escritos antes e conferidos **no código antigo e no novo**.
+- Prova: o HTML da janela em 5 estados (vazia, com itens, informativo, da fatura, do extrato, somente leitura) saiu igual ao de antes (só muda a quebra de linha entre as peças); 5 defeitos plantados de propósito foram todos pegos.
+- Ajuste de teste: o simulador (jsdom) ganhou um `scrollTo` vazio, para não poluir a saída depois da correção de rolagem (#87).

@@ -772,3 +772,36 @@ test('página Categorias: não mostra mais a palavra "histórico"', async () => 
   assert.doesNotMatch(app.$('#cl').textContent, /hist[oó]rico/i);
   app.close();
 });
+
+test('janela de itens: "Copiar do mês anterior" copia como previsto (sem a linha de diferença) e "Marcar todos" marca menos o informativo', async () => {
+  const app = openApp({ html });
+  await entrar(app);
+  const y = app.ev('selY'), m = app.ev('selM'), c = app.ev("S.cats.find(c=>c.nome==='Mercado').id");
+  const [py, pm] = m === 0 ? [y - 1, 11] : [y, m - 1];
+  app.ev(`ens('${c}',${py},${pm}).items.push({v:10,d:'feira',ok:true},{v:3,d:'(sem detalhe / diferença)',ok:true},{v:5,d:'padaria',ok:true})`);
+  app.ev(`openCell('${c}',${y},${m})`);
+  app.click('[data-copyprev]');
+  assert.equal(app.ev(`JSON.stringify(cellOf('${c}',${y},${m}).items.map(i=>[i.d,i.v,!!i.ok]))`), JSON.stringify([['feira', 10, false], ['padaria', 5, false]]), 'copiou sem a diferença e como previsto');
+  assert.equal(app.ev(`cellOf('${c}',${py},${pm}).items.length`), 3, 'o mês anterior não mudou');
+  app.ev(`cellOf('${c}',${y},${m}).items[1].info=true`);
+  app.click('[data-allok]');
+  assert.equal(app.ev(`JSON.stringify(cellOf('${c}',${y},${m}).items.map(i=>!!i.ok))`), '[true,false]', 'marcou todos, menos o informativo');
+  app.close();
+});
+
+test('janela de itens: item do cartão levado para outra categoria mostra "Desfazer", que apaga só a cópia informativa', async () => {
+  const app = openApp({ html });
+  await entrar(app);
+  const y = app.ev('selY'), m = app.ev('selM'), c = app.ev("S.cats.find(c=>c.nome==='Mercado').id");
+  app.ev(`ens('${c}',${y},${m}).items.push({v:60,d:'LOJA 03/08',ok:false,imp:'cartao|${y}|${m}|1|loja|60|1'})`);
+  app.ev(`openCell('${c}',${y},${m})`);
+  assert.ok(app.$('[data-tocat="0"]') && app.$('[data-toex="0"]'), 'antes de levar: oferece virar categoria e lançar em categoria');
+  app.ev(`cardItemToCategory('${c}',${y},${m},0,'Loja do cartão')`); app.ev('drawDlg()');
+  const nova = app.ev("S.cats.find(c=>c.nome==='Loja do cartão').id");
+  assert.equal(app.ev(`cellOf('${nova}',${y},${m}).items.length`), 1, 'a cópia informativa foi criada');
+  assert.ok(app.$('[data-unlink="0"]'), 'agora oferece Desfazer');
+  app.click('[data-unlink="0"]');
+  assert.equal(app.ev(`(cellOf('${nova}',${y},${m})?.items||[]).length`), 0, 'a cópia informativa foi apagada');
+  assert.equal(app.ev(`cellOf('${c}',${y},${m}).items.length`), 1, 'o item do cartão continua aqui');
+  app.close();
+});
