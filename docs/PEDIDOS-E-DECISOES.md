@@ -384,3 +384,11 @@ Sem mudar comportamento. A janela de itens de uma categoria no mês tinha um des
 - **Lacuna achada e fechada:** "Copiar do mês anterior" e "Desfazer" do cartão não tinham teste nenhum; ganharam dois testes de lógica (`smoke-local`), escritos antes e conferidos **no código antigo e no novo**.
 - Prova: o HTML da janela em 5 estados (vazia, com itens, informativo, da fatura, do extrato, somente leitura) saiu igual ao de antes (só muda a quebra de linha entre as peças); 5 defeitos plantados de propósito foram todos pegos.
 - Ajuste de teste: o simulador (jsdom) ganhou um `scrollTo` vazio, para não poluir a saída depois da correção de rolagem (#87).
+
+### 5.46 Refatoração gradual, 3ª etapa: janela de importar (`66-ui-import.js`) (issue #58)
+Sem mudar comportamento. O desenho da janela de importar arquivo (`draw()`) era um bloco de mais de 40 linhas, com trechos de até 505 caracteres.
+- `draw()` agora monta a janela por peças com nome: `htmlMesAno`, `htmlArquivoLido`, `htmlTipoDoArquivo`, `htmlColunasCsv`, `htmlResumo` (`htmlResumoCartao`, `htmlResumoConta`, `htmlMarcados`), `htmlLinha` e `htmlRodape`. A frase do resultado virou `mensagemDoResultado`.
+- Medido: maior linha do arquivo 505 → 478 caracteres; `draw()` de ~45 linhas densas → 12 linhas que só chamam as peças.
+- Prova forte: o HTML da janela em **13 estados** (vazia, extrato OFX, cartão, CSV normal e invertido, PDF do Itaú com total que confere e que não confere, leitura genérica, falha, falha avisada, erro com texto perigoso, itens já importados, Buscar do banco) saiu **idêntico byte a byte** ao de antes.
+- **Lacunas achadas e fechadas** (defeitos plantados que os testes não pegavam): a mensagem do resultado, o resumo "Marcados X de Y" com os já importados, e o rótulo de inverter sinais. Ganharam 2 testes de lógica, conferidos no código antigo e no novo; os defeitos plantados agora são pegos.
+- Lacuna que ficou: a frase "N já existiam" da mensagem só aparece se um item repetido for importado, o que a tela não permite hoje (os já importados vêm bloqueados); sem teste, de propósito.
