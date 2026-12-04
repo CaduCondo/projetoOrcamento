@@ -47,7 +47,7 @@ MUTACOES = [
     ('src/js/31-backend-local.js', "async deleteFeedback(id){localStorage.setItem(", "async deleteFeedback(id){return;localStorage.setItem(", 'Enviar feedback e o dono lê'),
     ('src/js/29-model-feedback.js', "if(!t)return 'Escreva", "if(false)return 'Escreva", 'Texto vazio não envia'),
     ('src/js/57-ui-feedback.js', 'catch(e){bt.disabled=false;', "catch(e){tx.value='';bt.disabled=false;", 'Falha no envio não apaga'),
-    ('src/css/theme.css', '#dlgfb textarea{width:100%;min-height:140px;', '#dlgfb textarea{width:100%;min-height:900px;', 'No celular a janela de feedback'),
+    ('src/css/theme.css', '#dlgfb textarea{width:100%;min-height:140px;', '#dlgfb .db{max-height:none}#dlgfb textarea{width:100%;min-height:440px;', 'No celular a janela de feedback'),   # campo maior sem a rolagem do meio: num celular baixo o Enviar some
     ('firestore.rules', 'request.resource.data.texto.size() <= 2000', 'request.resource.data.texto.size() <= 5', 'nuvem:Uma pessoa envia feedback'),
     ('firestore.rules', '      allow update: if false;\n    }\n\n    // Todo o resto', '      allow update: if false;\n      allow list: if request.auth != null;\n    }\n\n    // Todo o resto', 'nuvem:Uma pessoa envia feedback'),
     ('src/js/70-events.js', "if(e.key==='Escape')fecharMenuUsuario(true)", 'if(false)fecharMenuUsuario(true)', 'O menu fecha com Esc'),

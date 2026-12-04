@@ -41,8 +41,13 @@ Funcionalidade: Feedback pelo menu do perfil
     Quando clico em Enviar no feedback
     Então a janela de feedback mostra "Obrigado! Recebemos seu feedback"
 
-  Cenário: No celular a janela de feedback cabe na tela
+  Esquema do Cenário: No celular a janela de feedback cabe na tela, mesmo num celular baixinho (<altura> pixels)
     Dado que tenho uma conta nova e vazia
-    Quando abro o app com a largura de um celular
+    Quando abro o app num celular com <altura> pixels de altura
     E abro o Feedback pelo menu do usuário
     Então a janela de feedback cabe na tela e o botão Enviar aparece inteiro
+
+    Exemplos:
+      | altura |
+      | 740    |
+      | 568    |

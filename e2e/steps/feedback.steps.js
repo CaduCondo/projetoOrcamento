@@ -4,10 +4,12 @@ const { expect } = require('@playwright/test');
 const { test } = require('../support/fixtures');
 const { JanelaFeedback } = require('../support/pages/JanelaFeedback');
 const { Given, When, Then } = createBdd(test);
+const LARGURA_CELULAR = 375;                                   // a mesma largura de celular dos outros cenários
 
 When('abro o Feedback pelo menu do usuário', async ({ page }) => { await new JanelaFeedback(page).abrirPeloMenu(); });
 When('escrevo {string} no feedback', async ({ page }, texto) => { await new JanelaFeedback(page).escrever(texto); });
 When('clico em Enviar no feedback', async ({ page }) => { await new JanelaFeedback(page).clicarEnviar(); });
+When('abro o app num celular com {int} pixels de altura', async ({ page }, altura) => { await page.setViewportSize({ width: LARGURA_CELULAR, height: altura }); });
 When('fecho a janela de feedback', async ({ page }) => { await new JanelaFeedback(page).fechar(); });
 Given('que o envio de feedback está fora do ar', async ({ page }) => {
   // simula a falha onde o modo local guarda o feedback (no modo nuvem é o banco; o teste da nuvem simulada cobre lá)
@@ -40,6 +42,8 @@ Then('o feedback recebido diz {string} e mostra de quem veio', async ({ page }, 
 When('marco o feedback como lido', async ({ page }) => { await page.locator('#fbl [data-fbdel]').first().click(); });
 Then('a janela de feedback cabe na tela e o botão Enviar aparece inteiro', async ({ page }) => {
   const { width, height } = page.viewportSize();
+  // no celular a janela sobe de baixo (animação "sheet", 0,26 s): medir no meio da subida dá posição errada, então espera terminar
+  await page.locator('#dlgfb').evaluate(d => Promise.all(d.getAnimations().map(a => a.finished)));
   const j = await page.locator('#dlgfb').boundingBox(), b = await page.locator('#dlgfb').getByRole('button', { name: 'Enviar' }).boundingBox();
   expect(j.x).toBeGreaterThanOrEqual(0); expect(j.x + j.width).toBeLessThanOrEqual(width);
   expect(b.y + b.height, 'Enviar fica dentro da tela').toBeLessThanOrEqual(height);
