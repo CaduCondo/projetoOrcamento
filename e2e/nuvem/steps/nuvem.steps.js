@@ -161,3 +161,28 @@ When('abro Buscar do banco no aparelho novo', async ({ mem }) => {
 Then('o campo do endereço do porteiro já vem preenchido com {string}', async ({ mem }, url) => {
   await expect(mem.aparelho2.locator('#bkurl')).toHaveValue(url);
 });
+
+/* ---------- feedback (#97): o envio de verdade passa pelas regras do banco ---------- */
+const { JanelaFeedback } = require('../../support/pages/JanelaFeedback');
+When('envio o feedback {string} pelo menu', async ({ page }, texto) => {
+  const j = new JanelaFeedback(page);
+  await j.abrirPeloMenu(); await j.escrever(texto); await j.clicarEnviar();
+});
+Then('a janela de feedback agradece', async ({ page }) => { await expect(page.locator('#dlgfb')).toContainText('Obrigado! Recebemos seu feedback'); });
+Then('o banco guarda o feedback {string} em nome de {string}', async ({ mem }, texto, apelido) => {
+  const docs = await banco.listar('feedback'), p = mem.pessoas[apelido];
+  const meu = docs.filter(d => banco.campo(d, 'texto') === texto);
+  expect(meu).toHaveLength(1);
+  expect(banco.campo(meu[0], 'uid')).toBe(p.uid);
+  expect(banco.campo(meu[0], 'email')).toBe(p.email);
+});
+When('fecho a janela de feedback', async ({ page }) => { await new JanelaFeedback(page).fechar(); });
+When('tento ler direto no banco os feedbacks enviados', async ({ page, mem }) => {
+  mem.resultado = await tentar(page, `await firebase.firestore().collection('feedback').get();`);
+});
+When('abro Ajustes', async ({ page }) => { await ui.irPara(page, 'ajustes'); await expect(page.locator('#fbp')).toBeVisible(); });
+Then('em Feedback recebido aparece {string} de {string}', async ({ page, mem }, texto, apelido) => {
+  const linha = page.locator('#fbl .fbrow', { hasText: mem.pessoas[apelido].email });
+  await expect(linha).toHaveCount(1);
+  await expect(linha.locator('.fbtexto')).toHaveText(texto);
+});
