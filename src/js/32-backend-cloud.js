@@ -42,6 +42,11 @@ class CloudBackend {
   async logError(doc){if(!this.uid)return;await this.db.collection('errors').doc('e'+Date.now().toString(36)+Math.random().toString(36).slice(2,8)).set({...doc,uid:this.uid,email:user})}
   async listErrors(){const r=await this.db.collection('errors').get(),o=[];r.forEach(d=>o.push({id:d.id,...d.data()}));return o.sort((a,b)=>String(b.quando).localeCompare(String(a.quando))).slice(0,300)}
   async deleteError(id){await this.db.collection('errors').doc(id).delete()}
+  /* ---- feedback (#97): vai para "feedback" no banco em nome de quem está logado; só o administrador lê e apaga ---- */
+  get canSeeFeedback(){return this.isAdmin}
+  async sendFeedback(doc){if(!this.uid)throw new Error('Entre na sua conta para enviar.');await this.db.collection('feedback').doc('f'+Date.now().toString(36)+Math.random().toString(36).slice(2,8)).set({...doc,uid:this.uid,email:user})}
+  async listFeedback(){const r=await this.db.collection('feedback').get(),o=[];r.forEach(d=>o.push({id:d.id,...d.data()}));return o.sort((a,b)=>String(b.quando).localeCompare(String(a.quando))).slice(0,300)}
+  async deleteFeedback(id){await this.db.collection('feedback').doc(id).delete()}
   async listProfiles(){const r=await this.db.collection('profiles').get(),o=[];r.forEach(d=>o.push({uid:d.id,...d.data()}));return o}
 
   /* ---- escolher o armazém conforme o perfil ---- */

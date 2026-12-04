@@ -143,3 +143,28 @@ test('registro de erros: cada um cria só em nome próprio e sem campos extras; 
   await assertFails(adm.doc('errors/e1').set(erro(ANA, { msg: 'mexido' })), 'nem o administrador altera');
   await assertSucceeds(adm.doc('errors/e1').delete(), 'administrador marca como resolvido (apaga)');
 });
+
+test('feedback: qualquer pessoa logada envia em nome próprio, texto limitado e sem campos extras; só o administrador lê e apaga; ninguém altera', async () => {
+  const fb = (u, extra = {}) => ({ quando: '2026-10-16T10:00:00Z', texto: 'Gostei do app', nome: 'Ana', tela: 'mes', env: 'prod', agente: 'teste', uid: u.uid, email: u.email, ...extra });
+  const db = dbOf(ANA);
+  await assertSucceeds(db.doc('feedback/f1').set(fb(ANA)));
+  await assertSucceeds(dbOf(BIA).doc('feedback/f2').set(fb(BIA, { nome: '' })), 'quem não é administrador também envia');
+  await assertFails(db.doc('feedback/f3').set(fb(ANA, { uid: 'bia' })), 'não envia em nome de outra pessoa');
+  await assertFails(db.doc('feedback/f4').set(fb(ANA, { email: 'outro@exemplo.com' })), 'e-mail precisa ser o da conta');
+  await assertFails(db.doc('feedback/f5').set(fb(ANA, { lancamentos: '{"muito":"secreto"}' })), 'campo desconhecido');
+  await assertFails(db.doc('feedback/f6').set(fb(ANA, { texto: 'x'.repeat(2001) })), 'texto limitado a 2000');
+  await assertFails(db.doc('feedback/f7').set(fb(ANA, { texto: '' })), 'texto vazio');
+  await assertFails(db.doc('feedback/f8').set(fb(ANA, { texto: 123 })), 'texto precisa ser texto');
+  const { texto, ...semTexto } = fb(ANA);
+  await assertFails(db.doc('feedback/f9').set(semTexto), 'sem o texto');
+  await assertFails(db.doc('feedback/f10').set(fb(ANA, { nome: 'n'.repeat(101) })), 'nome limitado');
+  await assertFails(db.doc('feedback/f1').get(), 'quem enviou não lê de volta');
+  await assertFails(db.collection('feedback').get(), 'usuário comum não lista');
+  await assertFails(db.doc('feedback/f1').set(fb(ANA, { texto: 'alterado' })), 'não altera depois');
+  await assertFails(db.doc('feedback/f1').delete(), 'quem enviou não apaga');
+  await assertFails(dbOf(null).doc('feedback/f11').set(fb(ANA)), 'sem login não envia');
+  const adm = dbOf(ADM);
+  await assertSucceeds(adm.collection('feedback').get(), 'administrador lista');
+  await assertFails(adm.doc('feedback/f1').set(fb(ANA, { texto: 'mexido' })), 'nem o administrador altera');
+  await assertSucceeds(adm.doc('feedback/f1').delete(), 'administrador marca como lido (apaga)');
+});

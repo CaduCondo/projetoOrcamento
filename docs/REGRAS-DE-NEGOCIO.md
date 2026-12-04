@@ -51,11 +51,12 @@ Convenção: **RN-xx** = regra de negócio (para citar em issues e testes).
 
 ## 5. Telas e uso
 - **RN-40 Celular em primeiro lugar:** nenhuma tela passa da largura do celular (375 px) e todo botão visível tem pelo menos 40 px de altura. (§5.25)
-- **RN-41 Menu do usuário** (foto e nome): Meu cadastro, Usuários (só administrador), Ajuda desta tela e Sair; fecha ao tocar fora, com Esc ou ao escolher. (§5.27)
+- **RN-41 Menu do usuário** (foto e nome): Meu cadastro, Usuários (só administrador), Feedback, Ajuda desta tela e Sair; fecha ao tocar fora, com Esc ou ao escolher. (§5.27)
 - **RN-42 Ambiente de teste** mostra faixa laranja e usa banco separado do de produção.
 - **RN-43 Zerar meus dados** existe só no ambiente de teste/local, pede para digitar APAGAR, e **nunca** é feito pelo assistente: o dono clica.
 - **RN-44 Honestidade com o usuário:** o que a tela promete é o que o sistema faz.
 - **RN-45 Texto de fora nunca vira código:** nome, descrição, perfil, backup importado e o cadastro de outra pessoa aparecem sempre como **texto**. Foto de perfil só pode ser imagem em base64; ícone só da lista; cor só hexadecimal; identificadores de categoria só com letras, números, `_` e `-` (senão o app troca por um novo). (§5.31)
+- **RN-46 Feedback** (menu do usuário → 💬 Feedback): qualquer pessoa logada escreve uma mensagem (até 2.000 caracteres) e ela chega ao dono do app, com nome, e-mail, data e tela. Texto vazio não envia; se o envio falhar, o texto **continua** no campo; a confirmação "Obrigado! Recebemos seu feedback" aparece **dentro** da janela; no máximo 5 envios por hora no mesmo aparelho. Só o administrador lê (Ajustes → 💬 Feedback recebido) e marca como lido; ninguém altera depois de enviado. O texto aparece sempre como texto (RN-45). (§5.48)
 
 ---
 

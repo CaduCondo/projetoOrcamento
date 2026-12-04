@@ -377,3 +377,8 @@ table.mes td.catlink:hover .cn,table.mes td.catlink:hover{color:var(--acc-b,#22d
   #cf .note{margin:8px 0}
 }
 
+/* Feedback (#97): campo grande, contador discreto e o texto recebido com as quebras de linha da pessoa */
+#dlgfb textarea{width:100%;min-height:140px;resize:vertical;font:inherit}
+.fbconta{text-align:right;margin-top:4px}
+.fbok{font-size:16px;margin:8px 0;color:var(--pos)}
+.fbtexto{margin:8px 0 2px;white-space:pre-wrap;word-break:break-word}
