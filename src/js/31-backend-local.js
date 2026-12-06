@@ -14,6 +14,12 @@ class LocalBackend {
   async logError(doc){const l=this.errs();l.unshift({id:'e'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),...doc});localStorage.setItem('orc-errors',JSON.stringify(l.slice(0,200)))}
   async listErrors(){return this.errs()}
   async deleteError(id){localStorage.setItem('orc-errors',JSON.stringify(this.errs().filter(e=>e.id!==id)))}
+  /* ---- feedback (#97): sem servidor, fica neste navegador para o próprio dono ler em Ajustes ---- */
+  get canSeeFeedback(){return true}
+  fbs(){try{return JSON.parse(localStorage.getItem('orc-feedback')||'[]')}catch{return[]}}
+  async sendFeedback(doc){const l=this.fbs();l.unshift({id:'f'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),...doc,email:user});localStorage.setItem('orc-feedback',JSON.stringify(l.slice(0,200)))}
+  async listFeedback(){return this.fbs()}
+  async deleteFeedback(id){localStorage.setItem('orc-feedback',JSON.stringify(this.fbs().filter(f=>f.id!==id)))}
   get storageChoice(){return false}                     // sem nuvem: os dados ficam sempre neste navegador
   get resetNeedsPassword(){return true}
   get resetTitle(){return 'Definir nova senha'}

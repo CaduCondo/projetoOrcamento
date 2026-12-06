@@ -24,10 +24,10 @@ When('aperto a tecla Esc', async ({ page }) => { await page.keyboard.press('Esca
 When('toco fora do menu', async ({ page }) => { await page.locator('h1').click(); });
 When('toco de novo na foto e no nome', async ({ page }) => { await botaoMenu(page).click(); });
 When('escolho {string} no menu', async ({ page }, nome) => { await listaMenu(page).getByRole('menuitem', { name: new RegExp(nome) }).click(); });
-Then('o menu mostra as opções {string}, {string} e {string} e não mostra {string}', async ({ page }, a, b, c, fora) => {
+Then('o menu mostra, nesta ordem, as opções {string}, {string}, {string} e {string} e não mostra {string}', async ({ page }, a, b, c, d, fora) => {
   const itens = listaMenu(page).getByRole('menuitem');
-  await expect(itens).toHaveCount(3);
-  for (const [i, nome] of [a, b, c].entries()) await expect(itens.nth(i)).toContainText(nome);
+  await expect(itens).toHaveCount(4);
+  for (const [i, nome] of [a, b, c, d].entries()) await expect(itens.nth(i)).toContainText(nome);
   await expect(listaMenu(page).getByRole('menuitem', { name: new RegExp(fora) })).toHaveCount(0);
 });
 Then('vejo a tela de cadastro', async ({ page }) => { await expect(page.locator('#pfn')).toBeVisible(); await expect(page.locator('#pfe')).toBeVisible(); });

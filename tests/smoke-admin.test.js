@@ -346,3 +346,48 @@ test('tela Ano sem balão de histórico no nome da categoria (o histórico já e
   adm.close();
 });
 
+
+test('Feedback (#97): qualquer pessoa envia pelo menu; texto vazio não envia; falha não perde o texto; só o administrador lê e marca como lido', async () => {
+  const db = createDb();
+  const fbs = () => Object.entries(db.docs).filter(([k]) => k.startsWith('feedback/')).map(([, v]) => v);
+  const ana = abrir(db); await criarConta(ana, 'ana@exemplo.com');
+  ana.click('.userchip');
+  const itens = ana.$$('.umenu-list button').map(b => b.textContent);
+  assert.ok(itens.findIndex(t => /Feedback/.test(t)) === itens.findIndex(t => /Ajuda/.test(t)) - 1, 'Feedback fica logo acima de Ajuda');
+  ana.click('.umenu-list [data-feedback]');
+  assert.ok(ana.$('#dlgfb').hasAttribute('open'), 'abre a janela');
+  assert.equal(ana.w.document.activeElement, ana.$('#fbtx'), 'o cursor já está no campo');
+  ana.click('#dlgfb [data-fb="enviar"]');
+  assert.match(ana.$('#fbmsg').textContent, /Escreva sua mensagem/);
+  assert.equal(fbs().length, 0, 'vazio não envia');
+  // falha de rede: avisa e o texto continua lá
+  db.failDirect = true;
+  const TEXTO = 'Gostei muito do app <i>!</i>';
+  ana.type('#fbtx', TEXTO);
+  ana.click('#dlgfb [data-fb="enviar"]');
+  await ana.waitFor(() => /Não consegui enviar/.test(ana.$('#fbmsg').textContent), 3000, 'avisa a falha');
+  assert.equal(ana.$('#fbtx').value, TEXTO, 'texto não se perde');
+  assert.equal(fbs().length, 0);
+  db.failDirect = false;
+  ana.click('#dlgfb [data-fb="enviar"]');
+  await ana.waitFor(() => /Obrigado! Recebemos seu feedback/.test(ana.$('#dlgfb').textContent), 3000, 'confirma dentro da janela');
+  assert.equal(fbs().length, 1);
+  assert.equal(fbs()[0].texto, TEXTO);
+  assert.equal(fbs()[0].email, 'ana@exemplo.com', 'vai com o e-mail do login');
+  assert.equal(fbs()[0].uid, 'uid1');
+  assert.equal(fbs()[0].tela, 'mes');
+  ana.click('[data-tab="aj"]');
+  assert.equal(ana.$('#fbp'), null, 'usuário comum não vê o feedback recebido');
+  ana.close(); db.current = null;
+  db.docs['admins/uid2'] = { ativo: true };
+  const adm = abrir(db); await criarConta(adm, 'dono@exemplo.com');
+  adm.click('[data-tab="aj"]');
+  await adm.waitFor(() => adm.$$('#fbl .fbrow').length === 1, 3000, 'administrador vê o feedback');
+  assert.match(adm.$('#fbl').textContent, /ana@exemplo\.com/);
+  assert.equal(adm.$('#fbl .fbtexto').textContent, TEXTO, 'aparece como texto');
+  assert.equal(adm.$('#fbl .fbtexto i'), null, 'o HTML da pessoa não vira código na tela do administrador');
+  adm.click('#fbl [data-fbdel]');
+  await adm.waitFor(() => /Nenhum feedback novo/.test(adm.$('#fbl').textContent), 3000, 'lido some');
+  assert.equal(fbs().length, 0);
+  adm.close();
+});

@@ -67,7 +67,9 @@ test('regras do Firestore: estrutura segura (a prova completa está em tests/rul
   assert.match(r, /match \/admins\/\{uid\}[\s\S]*?allow write: if false;/, 'ninguém grava em admins pelo site');
   // nenhuma regra de escrita pode depender só de ser administrador
   // (o registro de erros é à parte e sem dados financeiros: cada um cria o seu; o administrador lê e apaga)
-  const [dados, erros = ''] = r.split('match /errors/{id}');
+  // (o feedback, #97, segue o mesmo desenho: cada um envia o seu; só o administrador lê e apaga)
+  const [dados, resto = ''] = r.split('match /errors/{id}');
+  const [erros, feedback = ''] = resto.split('match /feedback/{id}');
   const escritas = dados.split(/\r?\n/).filter(l => /^\s*allow\s+(write|create|update|delete)/.test(l));
   assert.ok(escritas.length >= 5);
   for (const l of escritas) assert.ok(/isOwner\(uid\)|if false/.test(l), 'escrita sem dono: ' + l.trim());
@@ -75,7 +77,10 @@ test('regras do Firestore: estrutura segura (a prova completa está em tests/rul
   assert.match(erros, /allow create: if request\.auth != null[\s\S]*?request\.resource\.data\.uid == request\.auth\.uid/, 'erro só em nome próprio');
   assert.match(erros, /allow update: if false/, 'registro de erro não é alterado depois');
   assert.match(erros, /allow read, delete: if isAdmin\(\);/, 'só o administrador lê e apaga os erros');
-  assert.equal((r.match(/match \//g) || []).length, 5, 'databases, admins, profiles, users e errors — mais nada');
+  assert.match(feedback, /allow create: if request\.auth != null[\s\S]*?request\.resource\.data\.uid == request\.auth\.uid/, 'feedback só em nome próprio');
+  assert.match(feedback, /allow update: if false/, 'feedback não é alterado depois');
+  assert.match(feedback, /allow read, delete: if isAdmin\(\);/, 'só o administrador lê e apaga o feedback');
+  assert.equal((r.match(/match \//g) || []).length, 6, 'databases, admins, profiles, users, errors e feedback — mais nada');
 });
 
 test('PWA: manifesto válido, ícones existem e a casca da página aponta para eles', () => {

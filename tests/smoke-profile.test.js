@@ -242,7 +242,7 @@ test('regras do banco desatualizadas: o app abre mesmo assim e explica o que faz
   app.close();
 });
 
-test('menu da foto/nome: abre, mostra Meu cadastro, Ajuda e Sair (sem Usuários para quem não é administrador) e fecha ao escolher, tocar fora ou Esc', async () => {
+test('menu da foto/nome: abre, mostra Meu cadastro, Feedback, Ajuda e Sair (sem Usuários para quem não é administrador) e fecha ao escolher, tocar fora ou Esc', async () => {
   const db = createDb(); const app = abrir(db); await criarConta(app);
   const lista = () => app.$('.umenu-list'), botao = () => app.$('[data-umenu]');
   assert.equal(lista().hidden, true, 'começa fechado');
@@ -251,8 +251,8 @@ test('menu da foto/nome: abre, mostra Meu cadastro, Ajuda e Sair (sem Usuários 
   assert.equal(lista().hidden, false, 'tocar na foto/nome abre');
   assert.equal(botao().getAttribute('aria-expanded'), 'true');
   const itens = app.$$('.umenu-list button').map(b => b.textContent.replace(/\s+/g, ' ').trim());
-  assert.equal(itens.length, 3, 'cadastro, ajuda, sair: ' + itens.join(' | '));
-  assert.match(itens[0], /Meu cadastro/); assert.match(itens[1], /Ajuda/); assert.match(itens[2], /Sair/);
+  assert.equal(itens.length, 4, 'cadastro, feedback, ajuda, sair: ' + itens.join(' | '));
+  assert.match(itens[0], /Meu cadastro/); assert.match(itens[1], /Feedback/); assert.match(itens[2], /Ajuda/); assert.match(itens[3], /Sair/);
   assert.equal(app.$('.umenu-list [data-adm="abrir"]'), null, 'usuário comum não vê Usuários');
   assert.match(app.$('.umenu-list [data-tab="perfil"]').textContent, new RegExp(EMAIL.split('@')[0]), 'o primeiro item mostra o nome (ou o e-mail)');
   app.click('.userchip');

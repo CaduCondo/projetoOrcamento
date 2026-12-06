@@ -53,6 +53,22 @@ service cloud.firestore {
       allow update: if false;
     }
 
+    // Feedback (#97): qualquer pessoa logada envia um texto em nome próprio; só o administrador (dono do app) lê e apaga.
+    // Ninguém altera depois de enviado. Texto obrigatório e limitado (2000), sem campos extras.
+    match /feedback/{id} {
+      allow create: if request.auth != null
+          && request.resource.data.keys().hasOnly(['quando', 'texto', 'nome', 'tela', 'env', 'agente', 'uid', 'email'])
+          && request.resource.data.uid == request.auth.uid
+          && request.resource.data.email == request.auth.token.email
+          && request.resource.data.texto is string
+          && request.resource.data.texto.size() > 0 && request.resource.data.texto.size() <= 2000
+          && request.resource.data.get('nome', '') is string && request.resource.data.get('nome', '').size() <= 100
+          && request.resource.data.get('tela', '') is string && request.resource.data.get('tela', '').size() <= 20
+          && request.resource.data.get('agente', '') is string && request.resource.data.get('agente', '').size() <= 200;
+      allow read, delete: if isAdmin();
+      allow update: if false;
+    }
+
     // Todo o resto é bloqueado.
   }
 }

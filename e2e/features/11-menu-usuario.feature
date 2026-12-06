@@ -1,13 +1,13 @@
 # language: pt
 Funcionalidade: Menu da foto e do nome
   Para o topo ficar limpo no celular e no computador
-  Meu cadastro, Ajuda e Sair ficam num menu que abre ao tocar na foto ou no nome
+  Meu cadastro, Feedback, Ajuda e Sair ficam num menu que abre ao tocar na foto ou no nome
 
-  Cenário: O menu começa fechado e abre com Meu cadastro, Ajuda e Sair
+  Cenário: O menu começa fechado e abre com Meu cadastro, Feedback, Ajuda e Sair
     Dado que tenho uma conta nova e vazia
     Então o menu do usuário está fechado e "Ajuda desta tela" e "Sair" não aparecem soltos no topo
     Quando abro o menu do usuário
-    Então o menu mostra as opções "Meu cadastro", "Ajuda desta tela" e "Sair" e não mostra "Usuários"
+    Então o menu mostra, nesta ordem, as opções "Meu cadastro", "Feedback", "Ajuda desta tela" e "Sair" e não mostra "Usuários"
 
   Cenário: O menu fecha com Esc, ao tocar fora e ao tocar de novo na foto
     Dado que tenho uma conta nova e vazia

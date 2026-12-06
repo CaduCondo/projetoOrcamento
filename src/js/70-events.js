@@ -119,6 +119,7 @@ const CLIQUES=[
   ['[data-reset]',zerarDados],
   ['[data-errdel]',marcarErroResolvido],
   ['[data-errclear]',apagarTodosOsErros],
+  ['[data-fbdel]',marcarFeedbackLido],
   ['[data-usecat]',b=>UseCategoryDialog.open(b.dataset.usecat)],
   ['[data-cedit]',b=>CategoryDialog.openEdit(b.dataset.cedit)],
   ['[data-cdel]',b=>confirmDeleteCat(b.dataset.cdel)]];
