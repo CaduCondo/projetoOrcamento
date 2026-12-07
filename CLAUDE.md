@@ -105,7 +105,7 @@ CI (`.github/workflows/ci-deploy.yml`): jobs `testes` + `e2e` → só então `pu
 - `verificar-mutacoes.py` **altera arquivos de `src/` temporariamente**: não editar o código enquanto ele roda, e conferir `git status` depois.
 
 - **Feature/tela nova:** marca de área no `.feature` + um cenário `@principal` (+ `@smoke` só se não pode quebrar nunca); arquivo novo em `src/js/` entra no `MAPA` de `tools/ci/smoke.js` (`tests/ci-smoke.test.js` cobra).
-- **E-mail do CI:** um por execução de DEV/PROD (`tools/ci/email.js` + `enviar-email.py`), histórico das últimas 5 na branch `ci-historico`. Não criar outro aviso, comentário automático ou job que abra issue: cada um vira e-mail para o dono (ele já foi bombardeado). Detalhes em `docs/TESTES.md`.
+- **E-mail do CI:** um por execução de DEV/PROD (`tools/ci/email.js` + `enviar-email.js`, pelo Resend, layout igual ao do CI do D'Uvo), histórico das últimas 5 na branch `ci-historico`. Não criar outro aviso, comentário automático ou job que abra issue: cada um vira e-mail para o dono (ele já foi bombardeado). Detalhes em `docs/TESTES.md`.
 - **CI avisa sozinho** (`tools/ci/relatar.js`): bug automático por cenário reprovado (fecha sozinho), resultado por e-mail (ou na issue "📬 Resultados do CI" enquanto o e-mail não está configurado) e relatório em `/relatorio/<branch>/`. Não abrir issue de bug à mão para falha de CI: ela já existe (`ci-automatico`). Detalhes em `docs/PEDIDOS-E-DECISOES.md` §5.26.
 - Publicação: o `deploy-pages` às vezes não enxerga o pacote recém-enviado ("No artifacts named github-pages"); o workflow já espera e tenta de novo. Se aparecer de novo, ler o log antes de rodar de novo.
 - Neste ambiente (sessão na nuvem) o `gh` só fala REST: `gh issue list/view` (GraphQL) é bloqueado; usar `gh api repos/...` ou as ferramentas do GitHub. Para rodar o E2E aqui sem baixar navegador: apontar `PLAYWRIGHT_BROWSERS_PATH` para uma pasta com links para o Chromium já instalado.
@@ -115,6 +115,6 @@ CI (`.github/workflows/ci-deploy.yml`): jobs `testes` + `e2e` → só então `pu
 ## Pendências combinadas
 - Subcategorias: **adiadas** pelo dono ("não faz sentido por enquanto"; o nome padronizado já é digitado no lançamento).
 - Mudou `tools/pluggy-worker/worker.js`? O Cloudflare só usa o código novo depois que o dono cola (`docs/BANCO-DIRETO.md`, "Atualizar o porteiro"): avisar e ensinar. Carga do porteiro: `npm run carga:porteiro`.
-- E-mail do CI: o dono cria os segredos `EMAIL_REMETENTE` e `EMAIL_SENHA_APP` (`docs/TESTES.md` §5).
+- E-mail do CI (Resend, igual ao D'Uvo): o dono cria os segredos `RESEND_API_KEY` e `EMAIL_PARA` (`docs/TESTES.md` §5).
 - Segurança (tarefas do dono, ver `docs/SEGURANCA.md`): publicar `firestore.rules` no Firebase de teste e de produção (a regra nova da foto, §5.31), girar o segredo Pluggy vazado, restringir a chave de API.
 - Ligar o quadro de colunas do GitHub Projects (precisa do `gh auth refresh -s project`).

@@ -56,3 +56,11 @@ test('o Playwright limita a rodada rápida a 5 minutos e grava em pastas própri
   assert.match(cfg, /tags: TAGS/);
   assert.match(cfg, /resultado\$\{SUF\}\.json/);
 });
+
+test('a 2ª rodada (sanity) roda só os principais das telas mexidas que o smoke ainda não rodou', () => {
+  assert.equal(s.sanityDe('@smoke'), null, 'nada mexido fora do smoke: não há 2ª rodada');
+  const san = s.sanityDe('@smoke or (@principal and (@feedback or @mes))');
+  assert.equal(san, '((@principal and (@feedback or @mes))) and not @smoke');
+  assert.equal(s.contar(san, cenarios), 1, 'o principal do mês já está no smoke; sobra só o do feedback');
+  assert.equal(s.contar('@smoke', cenarios) + s.contar(s.sanityDe('@smoke or @principal'), cenarios), s.contar('@smoke or @principal', cenarios), 'as duas rodadas juntas = smoke + todos os principais, sem repetir');
+});

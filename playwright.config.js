@@ -7,7 +7,7 @@ const { defineBddConfig } = require('playwright-bdd');
    em pastas e arquivos próprios, com limite TOTAL de 5 minutos. Quem escolhe as marcas é tools/ci/smoke.js (veja docs/TESTES.md). */
 const TAGS = process.env.E2E_TAGS || '';
 const RAPIDA = !!TAGS;
-const SUF = RAPIDA ? '-smoke' : '';
+const SUF = RAPIDA ? (process.env.E2E_SUFIXO || '-smoke') : '';   // -smoke (1ª rodada) ou -sanity (2ª)
 const testDir = defineBddConfig({ features: 'e2e/features/**/*.feature', steps: ['e2e/steps/**/*.steps.js', 'e2e/support/fixtures.js'], outputDir: 'e2e/.features-gen' + SUF, ...(RAPIDA ? { tags: TAGS } : {}) });
 const PORTA = 4173;
 
@@ -23,7 +23,7 @@ module.exports = defineConfig({
   outputDir: 'test-results' + SUF,
   expect: { timeout: 7_000 },
   reporter: [['list'], ['json', { outputFile: `e2e/resultado${SUF}.json` }], ...(process.env.CI ? [['html', { open: 'never', outputFolder: 'playwright-report' + SUF }]] : [])],
-  use: { baseURL: `http://localhost:${PORTA}`, locale: 'pt-BR', timezoneId: 'America/Sao_Paulo', trace: 'retain-on-failure', screenshot: process.env.CI ? 'on' : 'only-on-failure', viewport: { width: 1280, height: 900 } },
+  use: { baseURL: `http://localhost:${PORTA}`, locale: 'pt-BR', timezoneId: 'America/Sao_Paulo', trace: 'retain-on-failure', video: process.env.CI ? 'retain-on-failure' : 'off', screenshot: process.env.CI ? 'on' : 'only-on-failure', viewport: { width: 1280, height: 900 } },
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'], viewport: { width: 1280, height: 900 } } }],
   webServer: { command: `python -m http.server ${PORTA} --directory dist/e2e`, url: `http://localhost:${PORTA}/index.html`, reuseExistingServer: !process.env.CI, timeout: 20_000 },
 });

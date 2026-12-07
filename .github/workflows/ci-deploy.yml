@@ -56,7 +56,7 @@ jobs:
       - name: Instalar só as bibliotecas do sistema (navegador já em cache)
         if: steps.cache-navegador.outputs.cache-hit == 'true'
         run: npx playwright install-deps chromium
-      - name: Smoke (o que não pode quebrar) + sanity (o principal de cada tela que o pacote mexeu), no máximo 5 minutos
+      - name: 1ª rodada Smoke (o que não pode quebrar) + 2ª rodada Sanity (o principal de cada tela mexida), no máximo 5 minutos
         timeout-minutes: 6
         env:
           BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
@@ -69,9 +69,13 @@ jobs:
           name: e2e-smoke-relatorio
           path: |
             playwright-report-smoke/
+            playwright-report-sanity/
             test-results-smoke/
+            test-results-sanity/
             e2e/resultado-smoke.json
+            e2e/resultado-sanity.json
             e2e/smoke-expressao.txt
+            e2e/sanity-expressao.txt
           if-no-files-found: ignore
           retention-days: 14
 
@@ -363,8 +367,22 @@ jobs:
         with:
           name: conferir-no-ar
           path: baixado/publicado
+      # Só a ÚLTIMA rodada de uma sequência de envios manda e-mail (igual ao CI do D'Uvo): se já existe rodada mais nova
+      # desta branch esperando ou rodando, ela é que avisa (ela testa tudo o que está nesta). Na dev a mais velha já é
+      # cancelada pelo "concurrency"; isto cobre a main, onde nada é cancelado.
+      - name: Decidir se esta é a última rodada do ciclo
+        id: ciclo
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          novas=$(gh api "repos/${{ github.repository }}/actions/runs?branch=${{ github.ref_name }}&event=push&per_page=30" \
+            --jq "[.workflow_runs[] | select(.name == \"${{ github.workflow }}\" and .run_number > ${{ github.run_number }} and .status != \"completed\")] | length" || echo 0)
+          if [ "${novas:-0}" -gt 0 ]; then echo "ultima=nao" >> "$GITHUB_OUTPUT"; echo "Há rodada mais nova: esta não manda e-mail."; else echo "ultima=sim" >> "$GITHUB_OUTPUT"; fi
       - name: Issues das falhas, histórico e relatório
         env:
+          ULTIMA_DO_CICLO: ${{ steps.ciclo.outputs.ultima }}
+          RUN_NUMBER: ${{ github.run_number }}
+          RESULTADO_SANITY_JSON: baixado/smoke/e2e/resultado-sanity.json
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           REPO: ${{ github.repository }}
           BRANCH: ${{ github.ref_name }}
@@ -388,7 +406,7 @@ jobs:
           RESULTADO_PUBLICADO_JSON: baixado/publicado/e2e/resultado-publicado.json
           EVIDENCIAS_DIRS: baixado/smoke,baixado/e2e,baixado/nuvem,baixado/publicado
           HISTORICO_DIR: ci-historico
-          EMAIL_CONFIGURADO: ${{ secrets.EMAIL_SENHA_APP != '' && '1' || '0' }}
+          EMAIL_CONFIGURADO: ${{ secrets.RESEND_API_KEY != '' && secrets.EMAIL_PARA != '' && '1' || '0' }}
         run: node tools/ci/relatar.js
       - name: Guardar o histórico (só as últimas 5 execuções de cada ambiente)
         continue-on-error: true                     # sem histórico desta vez, o e-mail sai do mesmo jeito
@@ -403,12 +421,11 @@ jobs:
             git pull -q --rebase origin ci-historico || true; sleep $((i * 3))
           done
           exit 1
-      - name: Enviar o e-mail do relatório
+      - name: Enviar o e-mail do relatório (Resend, como o CI do D'Uvo)
         env:
-          EMAIL_REMETENTE: ${{ secrets.EMAIL_REMETENTE }}
-          EMAIL_SENHA_APP: ${{ secrets.EMAIL_SENHA_APP }}
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
           EMAIL_PARA: ${{ secrets.EMAIL_PARA }}
-        run: python tools/ci/enviar-email.py relatorio-ci
+        run: node tools/ci/enviar-email.js relatorio-ci
       - name: Guardar o e-mail montado (para conferir como ficou)
         if: always()
         uses: actions/upload-artifact@v4

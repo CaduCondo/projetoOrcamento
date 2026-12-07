@@ -1,13 +1,23 @@
-/* E-MAIL DO RELATÓRIO DO CI (um por execução, em DEV e em PROD) + HISTÓRICO das últimas 5 execuções de cada ambiente.
+/* E-MAIL DO RELATÓRIO DO CI (um por ciclo, em DEV e em PROD) + HISTÓRICO das últimas 5 execuções de cada ambiente.
+   O layout é o MESMO do e-mail do CI do sistema D'Uvo Enterprise (pedido do dono em 07/12/2026, com prints):
+   cartão do resultado → totais → rodadas de teste → últimas 3 rodadas → 10 cenários mais lentos → os que mais ficaram
+   lentos / rápidos → o que está neste pacote → evidências.
    Tudo aqui é "puro" (sem rede): recebe os dados e devolve o assunto, o HTML e o texto. Testado em tests/ci-email.test.js.
    O HTML usa só tabelas e estilos na própria tag, porque o Gmail ignora boa parte do CSS e não roda JavaScript:
-   os "gráficos" são barras desenhadas com <div> de largura proporcional, sempre com o número escrito ao lado (nada só por cor). */
+   os "gráficos" são barras desenhadas com <div> de largura proporcional, sempre com o número escrito ao lado. */
 
 const PROJETO = 'Projeto Gerenciamento Orçamento';
-const MAX_HISTORICO = 5;
-const COR = { texto: '#191919', texto2: '#666666', fundo: '#f4f4f5', cartao: '#ffffff', linha: '#e4e4e7', serie: '#257de0', anterior: '#bdbdbd', ok: '#008a17', erro: '#d93025', alerta: '#b26a00' };
+const MAX_HISTORICO = 5;          // guardadas (pedido do dono); o e-mail mostra as 3 últimas, como o do D'Uvo
+const MOSTRAR_ULTIMAS = 3;
+const FONTE_CSS = "-apple-system,'Segoe UI',Roboto,Arial,sans-serif";
+const COR = {
+  texto: '#0f172a', texto2: '#64748b', texto3: '#94a3b8', fundo: '#f8fafc', cartao: '#ffffff', borda: '#e2e8f0',
+  okFundo: '#dcfce7', okTitulo: '#166534', erroFundo: '#fee2e2', erroTitulo: '#991b1b',
+  barraOk: '#16a34a', barraErro: '#dc2626', hoje: '#2563eb', antes: '#93c5fd', cenario: '#60a5fa', link: '#2563eb',
+  lento: '#dc2626', rapido: '#16a34a', pulado: '#94a3b8',
+};
 
-/* etapas do CI na ordem em que acontecem (o nome é o que aparece no GitHub Actions) */
+/* etapas do CI (o nome é o que aparece no GitHub Actions) */
 const ETAPAS = [
   { chave: 'smoke', rotulo: 'Rodada rápida (smoke + sanity)', job: /^Rodada rápida/ },
   { chave: 'testes', rotulo: 'Testes de lógica e regras do banco', job: /^Testes$/ },
@@ -16,22 +26,22 @@ const ETAPAS = [
   { chave: 'publicar', rotulo: 'Publicação do site', job: /^Publicar site/ },
   { chave: 'conferir', rotulo: 'Conferência no ar', job: /^Conferir o site publicado/ },
 ];
-const FONTES = { smoke: 'Rodada rápida', e2e: 'Ponta a ponta', nuvem: 'Nuvem', publicado: 'Conferência no ar' };
+const FONTES = { smoke: '1ª rodada - Smoke', sanity: '2ª rodada - Sanity', e2e: 'Sistema completo', nuvem: 'Sistema completo (nuvem)', publicado: 'Pós-deploy (site no ar)' };
 
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const ambienteDe = branch => (branch === 'main' ? 'PROD' : 'DEV');
 
+/* tempos no formato do e-mail do D'Uvo: "44min 18s", "2min 04s", "31s", "5.7s" */
 function fmtDur(seg) {
   if (seg == null || !isFinite(seg)) return '—';
   seg = Math.round(seg);
-  if (seg < 60) return `${seg} s`;
-  const m = Math.floor(seg / 60), s = seg % 60;
-  return s ? `${m} min ${s} s` : `${m} min`;
+  if (seg < 60) return `${seg}s`;
+  return `${Math.floor(seg / 60)}min ${String(seg % 60).padStart(2, '0')}s`;
 }
-const fmtMs = ms => (ms == null ? '—' : ms < 1000 ? `${Math.round(ms)} ms` : `${(ms / 1000).toFixed(1).replace('.', ',')} s`);
-const fmtData = iso => new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).format(new Date(iso));
+const fmtMs = ms => (ms == null ? '—' : ms < 10_000 ? `${(ms / 1000).toFixed(1)}s` : fmtDur(ms / 1000));
+const fmtData = iso => new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }).format(new Date(iso));
 
-/* duração de cada etapa (segundos) a partir da lista de jobs da API do GitHub; tempo total = do primeiro início ao último fim */
+/* duração de cada etapa (segundos) a partir dos jobs da API do GitHub; tempo do CI = do primeiro início ao último fim */
 function duracoes(jobs, agora = new Date().toISOString()) {
   const etapas = {};
   let ini = Infinity, fim = -Infinity;
@@ -49,14 +59,13 @@ function duracoes(jobs, agora = new Date().toISOString()) {
 /* resultado geral: PASSOU só se nada reprovou e tudo o que tinha que rodar rodou */
 function situacao(jobs) {
   const r = k => jobs[k];
-  if (r('smoke') === 'failure') return { passou: false, motivo: 'A rodada rápida (smoke) reprovou: o pacote foi barrado e a rodada completa não rodou.' };
-  const quebrou = ['testes', 'e2e', 'nuvem'].filter(k => r(k) === 'failure');
-  if (quebrou.length) return { passou: false, motivo: 'A rodada completa de testes reprovou: o site não foi publicado.' };
+  if (r('smoke') === 'failure') return { passou: false, motivo: 'Pacote barrado na rodada rápida (smoke/sanity): a rodada completa não rodou e nada foi publicado.' };
+  if (['testes', 'e2e', 'nuvem'].some(k => r(k) === 'failure')) return { passou: false, motivo: 'Pacote barrado no sistema completo: o site não foi publicado.' };
   if (r('publicar') === 'failure') return { passou: false, motivo: 'Os testes passaram, mas a publicação do site falhou.' };
   if (r('conferir') === 'failure') return { passou: false, motivo: 'O site foi publicado, mas a conferência no ar reprovou.' };
   const faltou = ['smoke', 'testes', 'e2e', 'nuvem', 'publicar', 'conferir'].filter(k => r(k) && r(k) !== 'success');
   if (faltou.length) return { passou: false, motivo: `Etapa que não terminou: ${faltou.map(k => ETAPAS.find(e => e.chave === k).rotulo).join(', ')}.` };
-  return { passou: true, motivo: 'Todos os testes passaram e o site no ar foi conferido.' };
+  return { passou: true, motivo: 'Pacote aprovado: o caminho principal e as regras de negócio continuam funcionando.' };
 }
 
 function assunto(branch, passou) {
@@ -70,146 +79,155 @@ function guardarNoHistorico(historico, entrada, max = MAX_HISTORICO) {
   return lista.slice(-max);
 }
 
-const chaveCenario = c => `${c.fonte}|${c.nome}`;
-function entradaHistorico({ run, sha, data, passou, tempos, cenarios }) {
+const chaveCenario = c => `${c.fonte === 'smoke' || c.fonte === 'sanity' ? 'e2e' : c.fonte}|${c.nome}`;
+function entradaHistorico({ run, numero, sha, data, passou, tempos, cenarios }) {
   const porCenario = {};
   for (const c of cenarios) if (c.ms != null) porCenario[chaveCenario(c)] = Math.round(c.ms);
-  return { run: String(run), sha, data, passou, total: tempos.total, etapas: tempos.etapas, aprovados: cenarios.filter(c => c.ok).length, cenarios: cenarios.length, tempos: porCenario };
+  return { run: String(run), numero: numero ? Number(numero) : null, sha, data, passou, total: tempos.total, etapas: tempos.etapas, aprovados: cenarios.filter(c => c.ok).length, cenarios: cenarios.length, tempos: porCenario };
 }
 
-/* compara a execução atual com a MÉDIA das anteriores (até 4): mais rápido ou mais lento? */
+/* compara com a RODADA ANTERIOR (como o e-mail do D'Uvo): tempo do CI e cada cenário */
 function comparar(historico, atual) {
-  /* compara com as anteriores que PASSARAM (uma execução barrada no smoke é curta e baixaria a média); sem nenhuma, usa todas */
-  const todasAntes = historico.filter(h => h.run !== atual.run);
-  const antes = todasAntes.some(h => h.passou) ? todasAntes.filter(h => h.passou) : todasAntes;
-  const media = vals => { const v = vals.filter(x => x != null); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null; };
-  const totalAntes = media(antes.map(h => h.total));
-  const etapasAntes = Object.fromEntries(ETAPAS.map(e => [e.chave, media(antes.map(h => h.etapas && h.etapas[e.chave]))]));
-  const mudaram = [];
-  for (const [k, ms] of Object.entries(atual.tempos || {})) {
-    const m = media(antes.map(h => h.tempos && h.tempos[k]));
-    if (m == null || (ms < 1500 && m < 1500)) continue;                 // diferença em cenário de 1 segundo é barulho
-    const pct = ((ms - m) / m) * 100;
-    if (Math.abs(pct) >= 25) mudaram.push({ chave: k, agora: ms, antes: m, pct });
-  }
-  mudaram.sort((a, b) => Math.abs(b.pct) - Math.abs(a.pct));
-  const pct = totalAntes && atual.total != null ? ((atual.total - totalAntes) / totalAntes) * 100 : null;
-  return { totalAntes, pct, etapasAntes, mudaram: mudaram.slice(0, 8), execucoesAntes: antes.length };
+  const anterior = [...historico].filter(h => h.run !== atual.run).pop() || null;
+  const dif = (agora, antes) => (agora == null || antes == null ? null : { seg: agora - antes, pct: antes ? ((agora - antes) / antes) * 100 : 0 });
+  const total = anterior ? dif(atual.total, anterior.total) : null;
+  const cenarios = Object.entries(atual.tempos || {}).map(([k, ms]) => ({ chave: k, agora: ms, antes: anterior && anterior.tempos ? anterior.tempos[k] : undefined }))
+    .map(c => ({ ...c, dif: c.antes == null ? null : dif(c.agora, c.antes) }));
+  const mudou = c => c.dif && Math.abs(c.dif.seg) >= 500 && Math.abs(c.dif.pct) >= 5;   // menos de meio segundo ou 5% é "igual"
+  return {
+    anterior, total,
+    lentos: [...cenarios].sort((a, b) => b.agora - a.agora).slice(0, 10),
+    ficaramLentos: cenarios.filter(c => mudou(c) && c.dif.seg > 0).sort((a, b) => b.dif.seg - a.dif.seg).slice(0, 5),
+    ficaramRapidos: cenarios.filter(c => mudou(c) && c.dif.seg < 0).sort((a, b) => a.dif.seg - b.dif.seg).slice(0, 5),
+  };
 }
 
-/* ---------- pedaços do HTML ---------- */
-const sec = (titulo, corpo, sub = '') => `<tr><td style="padding:20px 24px 4px 24px"><div style="font-size:16px;font-weight:700;color:${COR.texto}">${titulo}</div>${sub ? `<div style="font-size:12px;color:${COR.texto2};margin-top:2px">${sub}</div>` : ''}</td></tr><tr><td style="padding:8px 24px 8px 24px">${corpo}</td></tr>`;
-const barra = (pct, cor) => `<div style="background:${cor};height:12px;width:${Math.max(1, Math.min(100, pct)).toFixed(1)}%;border-radius:0 4px 4px 0;font-size:0;line-height:0">&nbsp;</div>`;
-const tile = (rotulo, valor, detalhe, cor = COR.texto) => `<td width="25%" valign="top" style="padding:6px"><div style="background:${COR.fundo};border-radius:8px;padding:12px"><div style="font-size:12px;color:${COR.texto2}">${rotulo}</div><div style="font-size:22px;font-weight:700;color:${cor};margin-top:4px">${valor}</div><div style="font-size:12px;color:${COR.texto2};margin-top:2px">${detalhe}</div></div></td>`;
-const variacao = pct => (pct == null ? 'sem histórico para comparar' : Math.abs(pct) < 5 ? 'igual à média das anteriores' : pct > 0 ? `▲ ${Math.round(pct)}% mais lento que a média` : `▼ ${Math.round(-pct)}% mais rápido que a média`);
-const linkBtn = (href, txt) => `<a href="${esc(href)}" style="display:inline-block;background:${COR.serie};color:#ffffff;text-decoration:none;padding:8px 14px;border-radius:6px;font-size:13px;margin:0 6px 6px 0">${txt}</a>`;
+/* as rodadas de teste na ordem em que acontecem: 1ª smoke, 2ª sanity, sistema completo, pós-deploy */
+function montarRodadas({ brutos, segundos = {}, jobs, tempos, branch }) {
+  const conta = fontes => { const cs = brutos.filter(c => fontes.includes(c.fonte)); return { total: cs.length, passaram: cs.filter(c => c.ok).length }; };
+  const res = n => (n.total ? (n.passaram === n.total ? 'success' : 'failure') : 'skipped');
+  const smoke = conta(['smoke']), sanity = conta(['sanity']), completo = conta(['e2e', 'nuvem']), prod = conta(['publicado']);
+  const tCompleto = ['testes', 'e2e', 'nuvem'].map(k => tempos.etapas[k]).filter(x => x != null);
+  const rapidaRodou = jobs.smoke === 'success' || jobs.smoke === 'failure';
+  return [
+    { chave: 'smoke', rotulo: '1ª rodada - Smoke', ...smoke, resultado: smoke.total ? res(smoke) : jobs.smoke === 'failure' ? 'failure' : 'skipped', segundos: segundos.smoke, vazio: jobs.smoke === 'failure' ? 'não chegou a rodar (veja o log)' : 'não rodou' },
+    { chave: 'sanity', rotulo: '2ª rodada - Sanity (telas mexidas)', ...sanity, resultado: res(sanity), segundos: segundos.sanity, vazio: rapidaRodou ? 'nenhuma tela mexida além do que o smoke já cobre' : 'não rodou' },
+    { chave: 'completo', rotulo: '2ª rodada - Sistema completo', ...completo, resultado: ['testes', 'e2e', 'nuvem'].some(k => jobs[k] === 'failure') ? 'failure' : res(completo), segundos: tCompleto.length ? Math.max(...tCompleto) : null, vazio: jobs.smoke === 'failure' ? 'não rodou: o pacote foi barrado na rodada rápida' : 'não rodou' },
+    { chave: 'producao', rotulo: branch === 'main' ? 'Produção (pós-deploy)' : 'Site do DEV no ar (pós-deploy)', ...prod, resultado: jobs.conferir === 'failure' ? 'failure' : res(prod), segundos: tempos.etapas.conferir, vazio: jobs.publicar === 'success' ? 'não rodou' : 'só roda depois que o site é publicado' },
+  ];
+}
+
+/* ---------- pedaços do HTML (cartões brancos com borda, como no e-mail do D'Uvo) ---------- */
+const cartao = conteudo => `<tr><td style="padding:0 0 14px 0"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${COR.cartao};border:1px solid ${COR.borda};border-radius:10px"><tr><td style="padding:16px 18px">${conteudo}</td></tr></table></td></tr>`;
+const titulo = (icone, txt, sub) => `<div style="font-size:16px;font-weight:700;color:${COR.texto}">${icone} ${txt}</div>${sub ? `<div style="font-size:12px;color:${COR.texto2};margin:6px 0 10px 0">${sub}</div>` : '<div style="height:10px;font-size:0;line-height:0">&nbsp;</div>'}`;
+const barra = (pct, cor, altura = 10) => `<div style="background:${cor};height:${altura}px;width:${Math.max(1, Math.min(100, pct)).toFixed(1)}%;border-radius:2px;font-size:0;line-height:0">&nbsp;</div>`;
+const numero = (valor, rotulo, cor = COR.texto) => `<td align="center" valign="top" style="padding:4px 2px"><div style="font-size:22px;font-weight:700;color:${cor}">${valor}</div><div style="font-size:11px;color:${COR.texto2};margin-top:2px">${rotulo}</div></td>`;
+
+/* "▲ +2min 31s (+6%)" vermelho, "▼ -4.7s (-25%)" verde, "= igual"; emSeg: o valor vem em segundos (senão, em ms) */
+function difTexto(dif, emSeg = true) {
+  if (!dif) return `<span style="color:${COR.texto3}">sem rodada anterior</span>`;
+  const seg = Math.abs(emSeg ? dif.seg : dif.seg / 1000);
+  if (Math.abs(dif.pct) < 5 || seg < (emSeg ? 1 : 0.5)) return `<span style="color:${COR.texto2}">= igual</span>`;
+  const val = seg < 10 && !emSeg ? `${seg.toFixed(1)}s` : fmtDur(seg);
+  return dif.seg > 0 ? `<span style="color:${COR.lento}">▲ +${val} (+${Math.round(dif.pct)}%)</span>` : `<span style="color:${COR.rapido}">▼ -${val} (${Math.round(dif.pct)}%)</span>`;
+}
+const nomeCenario = k => k.split(/\|(.*)/s)[1] || k;
+
+function tabelaCenarios(lista, max) {
+  const cab = `<tr><td style="font-size:11px;color:${COR.texto2};padding:0 0 6px 0">Cenário</td><td></td><td style="font-size:11px;color:${COR.texto2};padding:0 0 6px 8px">Hoje</td><td style="font-size:11px;color:${COR.texto2};padding:0 0 6px 8px">vs. rodada anterior</td></tr>`;
+  const linhas = lista.map(c => `<tr><td style="font-size:13px;color:${COR.texto};padding:5px 8px 5px 0">${esc(nomeCenario(c.chave))}</td><td width="26%" style="padding:5px 0">${barra((c.agora / max) * 100, COR.cenario)}</td><td style="font-size:13px;font-weight:700;color:${COR.texto};padding:5px 0 5px 8px;white-space:nowrap">${fmtMs(c.agora)}</td><td style="font-size:12px;padding:5px 0 5px 8px;white-space:nowrap">${difTexto(c.dif, false)}</td></tr>`).join('');
+  return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0">${cab}${linhas}</table>`;
+}
 
 function montarEmail(d) {
-  const { branch, sha, repo, runUrl, data, jobs, cenarios, porEtapa = cenarios, historico, atual, falhas, issues, commits, links, promovidas = [], voltaram = [] } = d;
+  const { branch, sha, repo, runUrl, runNumero, data, jobs, cenarios, rodadas = [], historico, atual, falhas, issues, commits, links = {}, promovidas = [], voltaram = [], issueProcesso = 101 } = d;
   const st = situacao(jobs);
   const amb = ambienteDe(branch);
   const cmp = comparar(historico, atual);
-  const aprov = cenarios.filter(c => c.ok).length, total = cenarios.length;
   const repoUrl = `https://github.com/${repo}`;
   const kanban = `${repoUrl}/issues?q=${encodeURIComponent('is:issue is:open label:bug')}`;
-  const corSt = st.passou ? COR.ok : COR.erro;
+  const total = cenarios.length, passaram = cenarios.filter(c => c.ok).length, instaveis = cenarios.filter(c => /flaky/.test(c.status || '')).length;
+  const sucesso = total ? (passaram / total) * 100 : 0;
+  const ico = r => ({ success: '✅', failure: '❌' }[r] || '⏭️');
   const partes = [];
 
-  /* KPIs */
-  partes.push(`<tr><td style="padding:12px 18px 0 18px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>
-    ${tile('Cenários aprovados', `${aprov} de ${total}`, total ? `${Math.round((aprov / total) * 100)}% desta execução` : 'nenhum cenário rodou', aprov === total && total ? COR.ok : COR.erro)}
-    ${tile('Tempo total', fmtDur(atual.total), variacao(cmp.pct))}
-    ${tile('Falhas', String(falhas.length), falhas.length ? 'veja a lista abaixo' : 'nenhuma', falhas.length ? COR.erro : COR.ok)}
-    ${tile('Commits no pacote', String(commits.length), commits.length ? 'resumo abaixo' : 'sem mudanças novas')}
-  </tr></table></td></tr>`);
+  /* 1) cartão do resultado */
+  partes.push(`<tr><td style="padding:0 0 14px 0"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${st.passou ? COR.okFundo : COR.erroFundo};border-radius:10px"><tr><td style="padding:18px 20px">
+    <div style="font-size:21px;font-weight:800;color:${st.passou ? COR.okTitulo : COR.erroTitulo}">${esc(assunto(branch, st.passou))}</div>
+    <div style="font-size:13px;color:${COR.texto};margin-top:8px">${esc(st.motivo)}</div>
+    <div style="font-size:12px;color:${COR.texto2};margin-top:8px">Rodada${runNumero ? ' #' + esc(runNumero) : ''} · branch <b>${esc(branch)}</b> · commit <a href="${repoUrl}/commit/${esc(sha)}" style="color:${COR.link}">${esc(String(sha).slice(0, 7))}</a> · ${esc(fmtData(data))}</div>
+  </td></tr></table></td></tr>`);
 
-  /* falhas e issues */
+  /* 2) totais */
+  partes.push(cartao(`<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>
+    ${numero(total, 'cenários')}${numero(passaram, 'passaram', COR.barraOk)}${numero(total - passaram, 'falharam', total - passaram ? COR.barraErro : COR.texto)}${numero(instaveis, 'instáveis')}${numero(`${Number(sucesso.toFixed(1))}%`, 'sucesso')}${numero(fmtDur(atual.total), 'tempo do CI')}
+  </tr></table><div style="text-align:center;font-size:12px;color:${COR.texto};margin-top:8px">Tempo do CI vs. rodada anterior: ${difTexto(cmp.total)}</div>`));
+
+  /* 3) falhas (só quando há) */
   if (falhas.length) {
-    const linhas = falhas.map(f => {
-      const is = issues[f.chave];
-      return `<tr><td style="padding:6px 0;border-bottom:1px solid ${COR.linha};font-size:13px;color:${COR.texto}">❌ ${esc(f.chave)}<div style="font-size:12px;color:${COR.texto2}">${esc(FONTES[f.fonte] || f.funcionalidade || '')}${f.funcionalidade && FONTES[f.fonte] ? ' · ' + esc(f.funcionalidade) : ''}</div></td><td align="right" style="padding:6px 0;border-bottom:1px solid ${COR.linha};font-size:13px;white-space:nowrap">${is ? `<a href="${esc(is.url)}" style="color:${COR.serie}">issue #${is.numero}${is.nova ? ' (nova)' : ''}</a>` : '—'}</td></tr>`;
-    }).join('');
-    partes.push(sec('O que falhou', `<table role="presentation" width="100%" cellpadding="0" cellspacing="0">${linhas}</table><div style="margin-top:10px">${linkBtn(kanban, 'Abrir o quadro (Kanban) de bugs')}</div>`, 'Cada falha virou uma issue com o passo a passo, a massa usada e as fotos.'));
+    const l = falhas.map(f => { const is = issues[f.chave]; return `<tr><td style="font-size:13px;color:${COR.texto};padding:5px 8px 5px 0;border-bottom:1px solid ${COR.borda}">❌ ${esc(f.chave)}<div style="font-size:11px;color:${COR.texto2}">${esc(FONTES[f.fonte] || '')}${f.funcionalidade ? ' · ' + esc(f.funcionalidade) : ''}</div></td><td align="right" style="font-size:13px;padding:5px 0;border-bottom:1px solid ${COR.borda};white-space:nowrap">${is ? `<a href="${esc(is.url)}" style="color:${COR.link}">issue #${esc(is.numero)}${is.nova ? ' (nova)' : ''}</a>` : '—'}</td></tr>`; }).join('');
+    partes.push(cartao(`${titulo('🐞', `O que falhou (${falhas.length})`, 'Cada falha virou uma issue com o passo a passo, a massa usada, as fotos e o vídeo.')}<table role="presentation" width="100%" cellpadding="0" cellspacing="0">${l}</table><div style="margin-top:10px;font-size:13px"><a href="${kanban}" style="color:${COR.link};font-weight:600">Abrir o Kanban de bugs</a></div>`));
   }
 
-  /* gráfico: tempo total das últimas execuções */
-  const maxT = Math.max(...historico.map(h => h.total || 0), 1);
-  const linhasT = historico.map(h => `<tr><td width="110" style="font-size:12px;color:${COR.texto2};padding:3px 8px 3px 0;white-space:nowrap">${h.run === atual.run ? '<b style="color:' + COR.texto + '">agora</b>' : esc(fmtData(h.data))}</td><td style="padding:3px 0">${h.total != null ? barra((h.total / maxT) * 100, h.run === atual.run ? COR.serie : COR.anterior) : ''}</td><td width="120" style="font-size:12px;color:${COR.texto};padding:3px 0 3px 8px;white-space:nowrap">${fmtDur(h.total)} ${h.passou ? '✅' : '❌'}</td></tr>`).join('');
-  partes.push(sec('Tempo total das últimas execuções', `<table role="presentation" width="100%" cellpadding="0" cellspacing="0">${linhasT}</table>`, `${amb}: guardamos só as últimas ${MAX_HISTORICO}. Barra azul = esta execução; cinza = anteriores; ✅ passou, ❌ falhou.`));
+  /* 4) rodadas de teste */
+  const linhasR = rodadas.map(r => r.total
+    ? `<tr><td style="font-size:13px;font-weight:700;color:${COR.texto};padding:8px 0 4px 0">${ico(r.resultado)} ${esc(r.rotulo)}</td><td style="font-size:12px;color:${COR.texto};padding:8px 0 4px 0">${r.passaram}/${r.total} passaram</td><td align="right" style="font-size:12px;color:${COR.texto};padding:8px 0 4px 0;white-space:nowrap">⏱️ ${fmtDur(r.segundos)}</td></tr><tr><td colspan="3" style="padding:0 0 6px 0">${barra((r.passaram / r.total) * 100, r.resultado === 'success' ? COR.barraOk : COR.barraErro)}</td></tr>`
+    : `<tr><td style="font-size:13px;color:${COR.pulado};padding:8px 0">${r.resultado === 'failure' ? '❌' : '⏭️'} ${esc(r.rotulo)}</td><td colspan="2" style="font-size:12px;color:${COR.pulado};padding:8px 0">${esc(r.vazio)}</td></tr>`).join('');
+  partes.push(cartao(`${titulo('🧪', 'Rodadas de teste')}<table role="presentation" width="100%" cellpadding="0" cellspacing="0">${linhasR}</table>`));
 
-  /* gráfico: aprovação nas últimas execuções */
-  const linhasA = historico.map(h => { const p = h.cenarios ? (h.aprovados / h.cenarios) * 100 : 0; return `<tr><td width="110" style="font-size:12px;color:${COR.texto2};padding:3px 8px 3px 0;white-space:nowrap">${h.run === atual.run ? '<b style="color:' + COR.texto + '">agora</b>' : esc(fmtData(h.data))}</td><td style="padding:3px 0">${barra(p, p === 100 ? COR.ok : COR.erro)}</td><td width="120" style="font-size:12px;color:${COR.texto};padding:3px 0 3px 8px;white-space:nowrap">${h.aprovados} de ${h.cenarios} (${Math.round(p)}%)</td></tr>`; }).join('');
-  partes.push(sec('Cenários aprovados nas últimas execuções', `<table role="presentation" width="100%" cellpadding="0" cellspacing="0">${linhasA}</table>`, 'Verde = 100% aprovados; vermelho = houve reprovação.'));
+  /* 5) últimas 3 rodadas: tempo e sucesso */
+  const ult = historico.slice(-MOSTRAR_ULTIMAS);
+  const rot = h => `${h.numero ? '#' + h.numero + ' · ' : ''}${esc(fmtData(h.data))}`;
+  const maxT = Math.max(...ult.map(h => h.total || 0), 1);
+  const negrito = h => (h.run === atual.run ? 'font-weight:700;' : '');
+  const lt = ult.map(h => `<tr><td width="40%" style="font-size:12px;color:${COR.texto};padding:4px 8px 4px 0;white-space:nowrap;${negrito(h)}">${rot(h)} ${h.passou ? '✅' : '❌'}</td><td style="padding:4px 0">${h.total != null ? barra((h.total / maxT) * 100, h.run === atual.run ? COR.hoje : COR.antes, 12) : ''}</td><td width="90" align="right" style="font-size:12px;color:${COR.texto};padding:4px 0 4px 8px;white-space:nowrap;${negrito(h)}">${fmtDur(h.total)}</td></tr>`).join('');
+  const ls = ult.map(h => { const p = h.cenarios ? (h.aprovados / h.cenarios) * 100 : 0; return `<tr><td width="40%" style="font-size:12px;color:${COR.texto};padding:4px 8px 4px 0;white-space:nowrap;${negrito(h)}">${rot(h)}</td><td style="padding:4px 0">${barra(p, p === 100 ? COR.barraOk : COR.barraErro, 12)}</td><td width="110" align="right" style="font-size:12px;color:${COR.texto};padding:4px 0 4px 8px;white-space:nowrap;${negrito(h)}">${p.toFixed(1)}% (${h.aprovados}/${h.cenarios})</td></tr>`; }).join('');
+  partes.push(cartao(`${titulo('📈', `Últimas ${ult.length} rodadas (${amb})`, 'Tempo total do CI (do início ao relatório) — a barra azul forte é a de hoje')}<table role="presentation" width="100%" cellpadding="0" cellspacing="0">${lt}</table>
+    <div style="font-size:12px;color:${COR.texto2};margin:14px 0 6px 0">Taxa de sucesso (cenários que passaram)</div><table role="presentation" width="100%" cellpadding="0" cellspacing="0">${ls}</table>`));
 
-  /* gráfico: tempo por etapa, agora x média anterior */
-  const etapasVis = ETAPAS.filter(e => atual.etapas[e.chave] != null || cmp.etapasAntes[e.chave] != null);
-  const maxE = Math.max(...etapasVis.flatMap(e => [atual.etapas[e.chave] || 0, cmp.etapasAntes[e.chave] || 0]), 1);
-  const linhasE = etapasVis.map(e => `<tr><td width="150" rowspan="2" style="font-size:12px;color:${COR.texto};padding:4px 8px 4px 0;border-bottom:1px solid ${COR.linha}">${e.rotulo}</td><td style="padding:3px 0 1px 0">${atual.etapas[e.chave] != null ? barra((atual.etapas[e.chave] / maxE) * 100, COR.serie) : ''}</td><td width="90" style="font-size:12px;color:${COR.texto};padding:3px 0 1px 8px;white-space:nowrap">${atual.etapas[e.chave] != null ? fmtDur(atual.etapas[e.chave]) : 'não rodou'}</td></tr><tr><td style="padding:1px 0 4px 0;border-bottom:1px solid ${COR.linha}">${cmp.etapasAntes[e.chave] != null ? barra((cmp.etapasAntes[e.chave] / maxE) * 100, COR.anterior) : ''}</td><td style="font-size:12px;color:${COR.texto2};padding:1px 0 4px 8px;white-space:nowrap;border-bottom:1px solid ${COR.linha}">${cmp.etapasAntes[e.chave] != null ? fmtDur(cmp.etapasAntes[e.chave]) : '—'}</td></tr>`).join('');
-  partes.push(sec('Tempo de cada etapa', `<table role="presentation" width="100%" cellpadding="0" cellspacing="0">${linhasE}</table>`, `<span style="color:${COR.serie}">■</span> esta execução &nbsp; <span style="color:${COR.anterior}">■</span> média das ${cmp.execucoesAntes || 0} execuções anteriores que passaram`));
+  /* 6) 10 mais lentos; 7) os que mais ficaram lentos; 8) os que mais ficaram rápidos */
+  if (cmp.lentos.length) partes.push(cartao(`${titulo('🐢', `Os ${cmp.lentos.length} cenários mais lentos`, 'Tempo de hoje e a diferença para a rodada anterior (▲ vermelho = ficou mais lento).')}${tabelaCenarios(cmp.lentos, cmp.lentos[0].agora || 1)}`));
+  if (cmp.ficaramLentos.length) partes.push(cartao(`${titulo('⏫', 'Os que mais ficaram lentos', 'Maior aumento de tempo em relação à rodada anterior.')}${tabelaCenarios(cmp.ficaramLentos, Math.max(...cmp.ficaramLentos.map(c => c.agora), 1))}`));
+  if (cmp.ficaramRapidos.length) partes.push(cartao(`${titulo('⏬', 'Os que mais ficaram rápidos', 'Maior ganho de tempo em relação à rodada anterior.')}${tabelaCenarios(cmp.ficaramRapidos, Math.max(...cmp.ficaramRapidos.map(c => c.agora), 1))}`));
 
-  /* cenários que mudaram de tempo + os mais lentos */
-  if (cmp.mudaram.length) {
-    const l = cmp.mudaram.map(m => { const [f, n] = m.chave.split(/\|(.*)/s); return `<tr><td style="font-size:12px;color:${COR.texto};padding:4px 0;border-bottom:1px solid ${COR.linha}">${esc(n)}<div style="color:${COR.texto2}">${esc(FONTES[f] || f)}</div></td><td align="right" style="font-size:12px;padding:4px 0 4px 8px;white-space:nowrap;border-bottom:1px solid ${COR.linha}">${fmtMs(m.antes)} → <b>${fmtMs(m.agora)}</b></td><td align="right" style="font-size:12px;padding:4px 0 4px 8px;white-space:nowrap;border-bottom:1px solid ${COR.linha};color:${m.pct > 0 ? COR.alerta : COR.ok}">${m.pct > 0 ? '▲ ' + Math.round(m.pct) + '% mais lento' : '▼ ' + Math.round(-m.pct) + '% mais rápido'}</td></tr>`; }).join('');
-    partes.push(sec('Cenários que mudaram de tempo', `<table role="presentation" width="100%" cellpadding="0" cellspacing="0">${l}</table>`, 'Diferença de 25% ou mais em relação à média das execuções anteriores.'));
-  }
-  const lentos = cenarios.filter(c => c.ms != null).sort((a, b) => b.ms - a.ms).slice(0, 5);
-  if (lentos.length) {
-    const maxL = lentos[0].ms || 1;
-    const l = lentos.map(c => `<tr><td style="font-size:12px;color:${COR.texto};padding:3px 8px 3px 0">${esc(c.nome)}<div style="color:${COR.texto2}">${esc(FONTES[c.fonte] || '')}</div></td><td width="35%" style="padding:3px 0">${barra((c.ms / maxL) * 100, COR.serie)}</td><td width="60" style="font-size:12px;padding:3px 0 3px 8px;white-space:nowrap">${fmtMs(c.ms)}</td></tr>`).join('');
-    partes.push(sec('Os 5 cenários mais demorados', `<table role="presentation" width="100%" cellpadding="0" cellspacing="0">${l}</table>`));
-  }
-
-  /* etapas: tabela completa */
-  const ico = r => ({ success: '✅ passou', failure: '❌ falhou', cancelled: '⚪ cancelada', skipped: '⏭️ não rodou' }[r] || '—');
-  const porFonte = f => { const cs = porEtapa.filter(c => c.fonte === f); return cs.length ? ` · ${cs.filter(c => c.ok).length} de ${cs.length} cenários` : ''; };
-  const fonteDaEtapa = { smoke: 'smoke', e2e: 'e2e', nuvem: 'nuvem', conferir: 'publicado' };
-  const linhasEt = ETAPAS.filter(e => jobs[e.chave]).map(e => `<tr><td style="font-size:13px;color:${COR.texto};padding:5px 0;border-bottom:1px solid ${COR.linha}">${e.rotulo}</td><td style="font-size:13px;padding:5px 0 5px 8px;border-bottom:1px solid ${COR.linha};white-space:nowrap">${ico(jobs[e.chave])}<span style="color:${COR.texto2}">${fonteDaEtapa[e.chave] ? porFonte(fonteDaEtapa[e.chave]) : ''}</span></td></tr>`).join('');
-  partes.push(sec('Etapas desta execução', `<table role="presentation" width="100%" cellpadding="0" cellspacing="0">${linhasEt}</table>`, 'A rodada rápida vem primeiro; se ela falha, nada mais roda e o pacote não sobe.'));
-
-  /* o que está subindo */
-  if (commits.length) {
-    const max = 20, l = commits.slice(0, max).map(c => `<li style="margin:0 0 6px 0;font-size:13px;color:${COR.texto}">${esc(c.titulo)} <a href="${esc(c.url)}" style="color:${COR.texto2};font-size:12px">${esc(c.sha.slice(0, 7))}</a></li>`).join('');
-    partes.push(sec('O que está neste pacote', `<ul style="margin:0;padding-left:18px">${l}</ul>${commits.length > max ? `<div style="font-size:12px;color:${COR.texto2}">e mais ${commits.length - max} commits</div>` : ''}`, 'Commits desde a última execução deste ambiente.'));
-  }
+  /* 9) movimento no quadro */
   if (promovidas.length || voltaram.length) {
-    const l = [...promovidas.map(n => `🚀 <a href="${repoUrl}/issues/${n}" style="color:${COR.serie}">#${n}</a> está no ar na produção (fechada)`), ...voltaram.map(n => `✅ <a href="${repoUrl}/issues/${n}" style="color:${COR.serie}">#${n}</a> voltou a passar (marcada como done)`)].map(x => `<li style="font-size:13px;margin:0 0 4px 0">${x}</li>`).join('');
-    partes.push(sec('Movimento no quadro', `<ul style="margin:0;padding-left:18px">${l}</ul>`));
+    const l = [...promovidas.map(n => `🚀 <a href="${repoUrl}/issues/${n}" style="color:${COR.link}">#${n}</a> está no ar na produção (fechada)`), ...voltaram.map(n => `✅ <a href="${repoUrl}/issues/${n}" style="color:${COR.link}">#${n}</a> voltou a passar (marcada como done)`)].map(x => `<div style="font-size:13px;margin:0 0 4px 0">${x}</div>`).join('');
+    partes.push(cartao(`${titulo('🗂️', 'Movimento no quadro')}${l}`));
   }
 
-  /* evidências */
-  const botoes = [linkBtn(runUrl, 'Ver esta execução no GitHub')];
-  if (links.relatorio) botoes.push(linkBtn(links.relatorio, 'Relatório com a foto de cada cenário'));
-  if (links.relatorioSmoke) botoes.push(linkBtn(links.relatorioSmoke, 'Relatório da rodada rápida'));
-  if (links.relatorioNuvem) botoes.push(linkBtn(links.relatorioNuvem, 'Relatório da nuvem'));
-  for (const z of links.zips || []) botoes.push(linkBtn(z.url, `Baixar evidências: ${z.nome} (.zip)`));
-  partes.push(sec('Evidências', botoes.join(''), 'Todo cenário tem foto e passo a passo no relatório. Quando algo falha o site não muda, então as evidências da falha ficam no .zip (14 dias) e na issue.'));
+  /* 10) o que está neste pacote */
+  if (commits.length) {
+    const max = 20, l = commits.slice(0, max).map(c => `<tr><td valign="top" style="font-size:12px;padding:3px 14px 3px 0;white-space:nowrap"><a href="${esc(c.url)}" style="color:${COR.link}">${esc(c.sha.slice(0, 7))}</a></td><td style="font-size:13px;color:${COR.texto};padding:3px 0">${esc(c.titulo)}</td></tr>`).join('');
+    partes.push(cartao(`${titulo('📦', `O que está neste pacote (${commits.length} commit${commits.length > 1 ? 's' : ''})`)}<table role="presentation" width="100%" cellpadding="0" cellspacing="0">${l}</table>${commits.length > max ? `<div style="font-size:12px;color:${COR.texto2};margin-top:4px">e mais ${commits.length - max}</div>` : ''}`));
+  }
+
+  /* 11) evidências */
+  const extras = [`<a href="${esc(runUrl)}" style="color:${COR.link}">Ver a rodada no GitHub Actions</a>`, `<a href="${kanban}" style="color:${COR.link}">Kanban</a>`, ...(links.zips || []).map(z => `<a href="${esc(z.url)}" style="color:${COR.link}">evidências da ${esc(z.nome)} (.zip)</a>`)];
+  partes.push(cartao(`${titulo('📎', 'Evidências')}<div style="font-size:13px;color:${COR.texto}">Cada cenário tem a foto da tela (prova de que validou). Quem falhou tem também o vídeo, o passo a passo e a massa usada.</div>
+    <div style="margin:10px 0 6px 0"><a href="${esc(links.relatorio || runUrl)}" style="color:${COR.link};font-weight:700;font-size:14px">📊 ${links.relatorio ? 'Abrir o relatório com TODOS os cenários e suas evidências' : 'Abrir as evidências desta rodada no GitHub Actions'}</a></div>
+    <div style="font-size:12px">${extras.join(' · ')}</div>`));
 
   const html = `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${esc(assunto(branch, st.passou))}</title></head>
-<body style="margin:0;padding:0;background:${COR.fundo};font-family:Arial,Helvetica,sans-serif">
+<body style="margin:0;padding:0;background:${COR.fundo};font-family:${FONTE_CSS}">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${COR.fundo}"><tr><td align="center" style="padding:16px 8px">
-<table role="presentation" width="640" cellpadding="0" cellspacing="0" style="max-width:640px;width:100%;background:${COR.cartao};border-radius:10px">
-<tr><td style="padding:22px 24px 6px 24px;border-top:6px solid ${corSt};border-radius:10px 10px 0 0">
-  <div style="font-size:13px;color:${COR.texto2}">${PROJETO} · ambiente ${amb === 'PROD' ? 'PRODUÇÃO' : 'DEV (teste)'}</div>
-  <div style="font-size:24px;font-weight:700;color:${corSt};margin-top:4px">${st.passou ? '✅ PASSOU' : '❌ FALHOU'}</div>
-  <div style="font-size:14px;color:${COR.texto};margin-top:6px">${esc(st.motivo)}</div>
-  <div style="font-size:12px;color:${COR.texto2};margin-top:6px">${esc(fmtData(data))} (horário de Brasília) · branch ${esc(branch)} · commit <a href="${repoUrl}/commit/${esc(sha)}" style="color:${COR.texto2}">${esc(String(sha).slice(0, 7))}</a></div>
-</td></tr>
+<table role="presentation" width="720" cellpadding="0" cellspacing="0" style="max-width:720px;width:100%;font-family:${FONTE_CSS}">
 ${partes.join('\n')}
-<tr><td style="padding:16px 24px 22px 24px;font-size:11px;color:${COR.texto2}">E-mail automático do CI: um por execução de DEV ou PROD (nunca em PR nem em execução cancelada). Gerado por tools/ci/relatar.js.</td></tr>
+<tr><td style="font-size:11px;color:${COR.texto3};padding:2px 4px 10px 4px">E-mail automático do CI (issue #${esc(issueProcesso)}). Só a última rodada de uma sequência de pushes manda e-mail.</td></tr>
 </table></td></tr></table></body></html>`;
 
   /* versão texto (quem não abre HTML, e o resumo da execução no GitHub) */
   const texto = [
     `## ${assunto(branch, st.passou)}`, '', st.motivo, '',
-    `- Cenários aprovados: **${aprov} de ${total}**`,
-    `- Tempo total: **${fmtDur(atual.total)}** (${variacao(cmp.pct)})`,
-    ...ETAPAS.filter(e => jobs[e.chave]).map(e => `- ${e.rotulo}: ${ico(jobs[e.chave])}${atual.etapas[e.chave] != null ? ` em ${fmtDur(atual.etapas[e.chave])}` : ''}`),
-    '', ...(falhas.length ? ['**Falhas:**', ...falhas.map(f => `- ❌ ${f.chave}${issues[f.chave] ? ` → #${issues[f.chave].numero}` : ''}`), `- [Quadro de bugs](${kanban})`, ''] : []),
+    `- Cenários: **${total}** · passaram **${passaram}** · falharam **${total - passaram}** · instáveis ${instaveis} · sucesso ${sucesso.toFixed(1)}%`,
+    `- Tempo do CI: **${fmtDur(atual.total)}**${cmp.total ? ` (${cmp.total.seg >= 0 ? '+' : '-'}${fmtDur(Math.abs(cmp.total.seg))} vs. rodada anterior)` : ''}`,
+    ...rodadas.map(r => `- ${r.rotulo}: ${r.total ? `${ico(r.resultado)} ${r.passaram}/${r.total} em ${fmtDur(r.segundos)}` : `⏭️ ${r.vazio}`}`),
+    '', ...(falhas.length ? ['**Falhas:**', ...falhas.map(f => `- ❌ ${f.chave}${issues[f.chave] ? ` → #${issues[f.chave].numero}` : ''}`), `- [Kanban de bugs](${kanban})`, ''] : []),
     ...(commits.length ? ['**Neste pacote:**', ...commits.slice(0, 20).map(c => `- ${c.titulo} (${c.sha.slice(0, 7)})`), ''] : []),
-    `[Ver a execução](${runUrl})${links.relatorio ? ` · [Relatório com fotos](${links.relatorio})` : ''}`,
+    `[Ver a rodada](${runUrl})${links.relatorio ? ` · [Relatório com todos os cenários](${links.relatorio})` : ''}`,
   ].join('\n');
 
   return { assunto: assunto(branch, st.passou), html, texto, passou: st.passou };
 }
 
-module.exports = { montarEmail, assunto, situacao, duracoes, guardarNoHistorico, entradaHistorico, comparar, fmtDur, fmtMs, ambienteDe, ETAPAS, FONTES, MAX_HISTORICO, PROJETO, esc };
+module.exports = { montarEmail, montarRodadas, assunto, situacao, duracoes, guardarNoHistorico, entradaHistorico, comparar, difTexto, fmtDur, fmtMs, ambienteDe, ETAPAS, FONTES, MAX_HISTORICO, MOSTRAR_ULTIMAS, PROJETO, esc };
