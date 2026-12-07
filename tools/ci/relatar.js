@@ -19,6 +19,13 @@ const MARCA = '[CI/';
 const MAX_ISSUES_NOVAS = 10;            // pacote muito quebrado: até 10 issues individuais, o resto vai numa issue só (evita enxurrada de e-mails)
 const CHAVE_MUITAS = 'Muitos cenários reprovaram ao mesmo tempo';
 
+/* "passou" só quando rodou de verdade e todas as execuções deram o esperado. O Playwright marca spec.ok = true
+   também para cenário PULADO ou instável: contar isso como "passou" seria falso positivo no e-mail. */
+function passouDeVerdade(spec, resultados) {
+  const testes = spec.tests || [];
+  return !!spec.ok && testes.length > 0 && resultados.length > 0 && testes.every(t => t.status === 'expected');
+}
+
 /* percorre o resultado.json do Playwright e devolve cada cenário: nome, tela, ok, erro, tempo, passos e fotos */
 function lerCenarios(resultado, fonte = 'e2e') {
   const lista = [];
@@ -31,7 +38,7 @@ function lerCenarios(resultado, fonte = 'e2e') {
       const passos = (ultimo.steps || []).filter(s => !/^(Before|After) Hooks$/.test(s.title)).map(s => ({ titulo: s.title, ok: !s.error, ms: s.duration, erro: s.error ? limpar(s.error.message).split('\n')[0].slice(0, 300) : '' }));
       const fotos = (ultimo.attachments || []).filter(a => a.path && /^image\//.test(a.contentType || '')).map(a => a.path);
       lista.push({
-        fonte, nome: spec.title, funcionalidade: c[0] || '', ok: !!spec.ok, status: (spec.tests || []).map(t => t.status).join(','),
+        fonte, nome: spec.title, funcionalidade: c[0] || '', ok: passouDeVerdade(spec, resultados), status: (spec.tests || []).map(t => t.status).join(','),
         ms: resultados.length ? resultados.reduce((s, r) => s + (r.duration || 0), 0) : null,
         marcas: spec.tags || [], arquivo: spec.file || '', passos, fotos,
         erro: limpar(erro).split('\n').slice(0, 8).join('\n').slice(0, 900),

@@ -123,3 +123,12 @@ test('nome de cenário com barra, aspas, $ ou crase vai escapado no comando de r
   const b = corpoBug({ falha: { ...falha, nome: 'Texto "a\\b" $x `y`' }, branch: 'dev', sha: 'a', runUrl: 'u' });
   assert.ok(b.includes('npx playwright test -g "Texto \\"a\\\\b\\" \\$x \\`y\\`"'), b.split('\n').find(l => l.includes('-g')));
 });
+
+test('sem falso positivo no e-mail: cenário pulado, instável ou que não rodou NÃO conta como "passou"', () => {
+  const spec = (title, status, results = [{ duration: 10 }]) => ({ title, ok: true, tests: [{ status, results }] });
+  const resultado = { suites: [{ title: 'conta.feature', suites: [{ title: 'Conta', specs: [
+    spec('Rodou e passou', 'expected'), spec('Pulado', 'skipped', []), spec('Instável', 'flaky'), spec('Sem resultado', 'expected', []),
+  ] }] }] };
+  const ok = Object.fromEntries(lerCenarios(resultado, 'e2e').map(c => [c.nome, c.ok]));
+  assert.deepEqual(ok, { 'Rodou e passou': true, 'Pulado': false, 'Instável': false, 'Sem resultado': false });
+});
