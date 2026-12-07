@@ -3,7 +3,7 @@
    2) quando o cenário volta a passar, marca a issue como `done` (sem comentar: cada comentário vira e-mail);
    3) produção publicada: o que estava `done` vira `em-producao` e fecha;
    4) guarda o resultado no histórico (só as últimas 5 execuções de cada ambiente, na branch `ci-historico`);
-   5) monta o e-mail do relatório (tools/ci/email.js) em relatorio-ci/ — quem envia é tools/ci/enviar-email.py.
+   5) monta o e-mail do relatório (tools/ci/email.js) e envia pelo Resend (tools/ci/enviar-email.js), só na última rodada do ciclo.
       Sem e-mail configurado, comenta UMA vez na issue "📬 Resultados do CI" (o GitHub avisa por e-mail).
    Só usa o `gh` (logado no Actions pelo GITHUB_TOKEN). Com DRY_RUN=1 apenas mostra o que faria.
    As funções puras (sem rede) são exportadas e testadas em tests/ci-relatar.test.js e tests/ci-email.test.js. */
@@ -11,6 +11,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { execFileSync } = require('node:child_process');
 const email = require('./email');
+const { enviar } = require('./enviar-email');
 
 const ANSI = /\u001b\[[0-9;]*m/g;
 const limpar = t => String(t || '').replace(ANSI, '').trim();
@@ -48,9 +49,10 @@ const tituloBug = (branch, chave) => `${MARCA}${branch}] ${chave}`.slice(0, 200)
 function juntarCenarios(cenarios) {
   const mapa = new Map();
   for (const c of cenarios) {
-    const k = `${c.fonte === 'smoke' ? 'e2e' : c.fonte}|${c.nome}`;
+    const rapida = f => f === 'smoke' || f === 'sanity';
+    const k = `${rapida(c.fonte) ? 'e2e' : c.fonte}|${c.nome}`;
     const ja = mapa.get(k);
-    if (!ja || (ja.ok && !c.ok) || (ja.ok === c.ok && ja.fonte === 'smoke')) mapa.set(k, c);   // empate: vale o da rodada completa
+    if (!ja || (ja.ok && !c.ok) || (ja.ok === c.ok && rapida(ja.fonte) && !rapida(c.fonte))) mapa.set(k, c);   // empate: vale o da rodada completa
   }
   return [...mapa.values()];
 }
@@ -103,11 +105,12 @@ function massaDe(fonte, ambiente) {
   try { k = require('../../e2e/support/constantes'); } catch { /* sem o arquivo: descreve sem os valores */ }
   const data = k.HOJE ? new Date(k.HOJE).toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' }) : 'fixa';
   return {
+    sanity: null,
     smoke: [`App montado no modo local (sem nuvem), num Chrome limpo.`, `Conta nova e vazia, criada só para o teste (${k.EMAIL_PADRAO || 'e-mail de exemplo'}), com as 9 categorias padrão.`, `Relógio do navegador fixado em ${data} ("hoje" do teste).`, 'Nenhum dado real: tudo é inventado e some ao fechar o navegador.'],
     e2e: null,
     nuvem: ['App no modo nuvem, falando com os EMULADORES do Firebase (login e banco de mentira, apagados no fim).', 'Regras de segurança reais do banco (firestore.rules).', 'Contas criadas pelo próprio cenário (e-mails de exemplo); nenhum dado real.'],
     publicado: [`Site no ar (${ambiente}), banco ${ambiente === 'PROD' ? 'de produção' : 'de teste'}.`, 'Conta de teste criada na hora (teste-auto+...@example.com) e APAGADA no fim pela própria sessão; nenhum dado real é lido ou alterado.'],
-  }[fonte] || massaDe('smoke', ambiente);
+  }[fonte] || massaDe('smoke', ambiente);   // sanity e sistema completo usam a mesma massa do smoke
 }
 
 /* pré-condições = passos "Dado" (e os "E" logo depois) antes do primeiro "Quando"/"Então" */
@@ -119,6 +122,7 @@ function preCondicoes(passos) {
 
 const COMO_REPRODUZIR = {
   smoke: ['python build.py --env local --out dist/e2e/index.html', 'npx bddgen'],
+  sanity: ['python build.py --env local --out dist/e2e/index.html', 'npx bddgen'],
   e2e: ['python build.py --env local --out dist/e2e/index.html', 'npx bddgen'],
   nuvem: ['npm run e2e:nuvem:emu   # precisa de Java'],
   publicado: ['SITE_URL=<endereço do site> AMBIENTE=dev COM_DADOS=1 npm run e2e:publicado'],
@@ -128,7 +132,7 @@ function corpoBug({ falha, branch, sha, runUrl, artefatoUrl, fotos = [] }) {
   const amb = email.ambienteDe(branch);
   const passos = falha.passos || [];
   const cmd = [...(COMO_REPRODUZIR[falha.fonte] || COMO_REPRODUZIR.e2e)];
-  if (['e2e', 'smoke', undefined].includes(falha.fonte) && falha.nome && !falha.agrupadas) cmd.push(`npx playwright test -g "${falha.nome.replace(/[\\"$`]/g, '\\$&')}"`);
+  if (['e2e', 'smoke', 'sanity', undefined].includes(falha.fonte) && falha.nome && !falha.agrupadas) cmd.push(`npx playwright test -g "${falha.nome.replace(/[\\"$`]/g, '\\$&')}"`);
   const pre = preCondicoes(passos);
   return [
     `**Achado pelos testes automáticos (CI)** em **${amb}** (branch \`${branch}\`, commit ${String(sha || '').slice(0, 7)}).`,
@@ -165,7 +169,7 @@ function gh(args, entrada) {
 const ghJson = (args, padrao) => { try { const t = gh(args); return t && t.trim() ? JSON.parse(t) : padrao; } catch (e) { console.error('aviso: ' + e.message.split('\n')[0]); return padrao; } };
 const lerJson = (arq, padrao) => { try { return JSON.parse(fs.readFileSync(arq, 'utf8')); } catch { return padrao; } };
 
-function principal() {
+async function principal() {
   const env = process.env;
   const { BRANCH: branch, REPO: repo, RUN_URL: runUrl, SHA: sha } = env;
   const runId = env.RUN_ID || (runUrl || '').split('/').pop();
@@ -175,9 +179,10 @@ function principal() {
   fs.mkdirSync(saida, { recursive: true });
 
   /* cenários de todas as rodadas */
-  const fontes = [['smoke', env.RESULTADO_SMOKE_JSON], ['e2e', env.RESULTADO_JSON], ['nuvem', env.RESULTADO_NUVEM_JSON], ['publicado', env.RESULTADO_PUBLICADO_JSON]];
+  const fontes = [['smoke', env.RESULTADO_SMOKE_JSON], ['sanity', env.RESULTADO_SANITY_JSON], ['e2e', env.RESULTADO_JSON], ['nuvem', env.RESULTADO_NUVEM_JSON], ['publicado', env.RESULTADO_PUBLICADO_JSON]];
   let brutos = [];
-  for (const [fonte, arq] of fontes) { const r = arq && lerJson(arq, null); if (r) brutos.push(...lerCenarios(r, fonte).map(c => fonte === 'nuvem' ? { ...c, funcionalidade: '[nuvem] ' + c.funcionalidade } : c)); }
+  const segundos = {};
+  for (const [fonte, arq] of fontes) { const r = arq && lerJson(arq, null); if (r && r.stats) segundos[fonte] = Math.round((r.stats.duration || 0) / 1000); if (r) brutos.push(...lerCenarios(r, fonte).map(c => fonte === 'nuvem' ? { ...c, funcionalidade: '[nuvem] ' + c.funcionalidade } : c)); }
   const cenarios = juntarCenarios(brutos.filter(c => !(c.fonte === 'publicado' && /skipped/.test(c.status))));
 
   /* o que está reprovado agora: cenários + etapas inteiras que quebraram sem listar cenário */
@@ -238,7 +243,7 @@ function principal() {
   const tempos = email.duracoes(listaJobs);
   const data = new Date().toISOString();
   const situ = email.situacao(jobs);
-  const atual = email.entradaHistorico({ run: runId, sha, data, passou: situ.passou, tempos, cenarios });
+  const atual = email.entradaHistorico({ run: runId, numero: env.RUN_NUMBER, sha, data, passou: situ.passou, tempos, cenarios });
   const historico = email.guardarNoHistorico(historicoAntes, atual);
   fs.mkdirSync(hist, { recursive: true });
   fs.writeFileSync(arqHist, JSON.stringify(historico, null, 1));
@@ -257,26 +262,29 @@ function principal() {
     relatorio: jobs.publicar === 'success' ? `${site}/relatorio/${branch}/` : '',
     relatorioSmoke: jobs.publicar === 'success' ? `${site}/relatorio/${branch}-smoke/` : '',
     relatorioNuvem: jobs.publicar === 'success' ? `${site}/relatorio/${branch}-nuvem/` : '',
-    zips: jobs.publicar === 'success' ? [] : [['rodada rápida', env.ARTEFATO_SMOKE_URL], ['ponta a ponta', env.ARTEFATO_URL], ['nuvem', env.ARTEFATO_NUVEM_URL]].filter(z => z[1]).map(([nome, url]) => ({ nome, url })),
+    zips: jobs.publicar === 'success' ? [] : [['rodada rápida', env.ARTEFATO_SMOKE_URL], ['rodada completa', env.ARTEFATO_URL], ['nuvem', env.ARTEFATO_NUVEM_URL]].filter(z => z[1]).map(([nome, url]) => ({ nome, url })),
   };
   if (jobs.conferir === 'failure' && env.ARTEFATO_CONFERIR_URL) links.zips.push({ nome: 'conferência no ar', url: env.ARTEFATO_CONFERIR_URL });
+  const ultima = env.ULTIMA_DO_CICLO !== 'nao';   // existe rodada mais nova da mesma branch: ela é que avisa
 
-  const m = email.montarEmail({ branch, sha, repo, runUrl, data, jobs, cenarios, porEtapa: brutos, historico, atual, falhas, issues, commits, links, promovidas, voltaram: fechar });
+  const rodadas = email.montarRodadas({ brutos, segundos, jobs, tempos, branch });
+  const m = email.montarEmail({ branch, sha, repo, runUrl, runNumero: env.RUN_NUMBER, data, jobs, cenarios, rodadas, historico, atual, falhas, issues, commits, links, promovidas, voltaram: fechar });
   fs.writeFileSync(path.join(saida, 'assunto.txt'), m.assunto);
-  fs.writeFileSync(path.join(saida, 'email.html'), m.html);
+    fs.writeFileSync(path.join(saida, 'email.html'), m.html);
   fs.writeFileSync(path.join(saida, 'resumo.md'), m.texto);
   if (env.GITHUB_STEP_SUMMARY) fs.appendFileSync(env.GITHUB_STEP_SUMMARY, m.texto + '\n');
 
   /* sem e-mail próprio configurado: UM comentário na issue fixa (o GitHub manda o e-mail) */
-  if (env.EMAIL_CONFIGURADO !== '1') {
+  if (ultima && env.EMAIL_CONFIGURADO !== '1') {
     const fixa = ghJson(['api', `repos/${repo}/issues?state=all&labels=qualidade&per_page=100`], []).find(i => i.title === '📬 Resultados do CI');
     let numero = fixa && fixa.number;
     if (!numero) numero = gh(['issue', 'create', '--repo', repo, '--title', '📬 Resultados do CI', '--label', 'qualidade', '--body-file', '-'], 'Cada execução de DEV e PROD comenta aqui o resultado, enquanto o e-mail próprio do CI não está configurado. Não fechar.').trim().split('/').pop();
     else if (fixa.state === 'closed') gh(['issue', 'reopen', String(numero), '--repo', repo]);
     gh(['issue', 'comment', String(numero), '--repo', repo, '--body-file', '-'], `${m.texto}\n\n@${repo.split('/')[0]}\n\n---\n_Gerado automaticamente pelo CI (tools/ci/relatar.js)._`);
   }
-  console.log(`${m.assunto} · bugs novos: ${criar.length} · voltaram a passar: ${fechar.length} · em produção: ${promovidas.length} · histórico: ${historico.length} execução(ões) · e-mail ${env.EMAIL_CONFIGURADO === '1' ? 'pronto para envio' : 'não configurado (comentário na issue 📬)'}`);
+  if (ultima && env.EMAIL_CONFIGURADO === '1') await enviar(m);
+  console.log(`${m.assunto} · bugs novos: ${criar.length} · voltaram a passar: ${fechar.length} · em produção: ${promovidas.length} · histórico: ${historico.length} execução(ões) · e-mail ${!ultima ? 'NÃO enviado (há rodada mais nova da branch)' : env.EMAIL_CONFIGURADO === '1' ? 'pronto para envio' : 'não configurado (comentário na issue 📬)'}`);
 }
 
 module.exports = { lerCenarios, juntarCenarios, planejar, criarPodeFechar, corpoBug, tituloBug, limpar, issuesParaProducao, preCondicoes, massaDe, fotoLocal, slug, MAX_ISSUES_NOVAS, CHAVE_MUITAS };
-if (require.main === module) principal();
+if (require.main === module) principal().catch(e => { console.error(e); process.exit(1); });

@@ -31,6 +31,7 @@ envio (push) ─▶ 1. RODADA RÁPIDA (smoke + sanity, máx. 5 min)
   "um conjunto pequeno que cobre a funcionalidade principal, para decidir se o pacote pode seguir para os testes planejados".
   Na prática do mercado (e como o dono descreveu), o **sanity é o recorte do que mudou**. Usamos os dois juntos na rodada rápida.
 - **Limite de 5 minutos**: o Playwright tem `globalTimeout` de 5 min na rodada rápida (estourou = reprova). Hoje ela leva ~20–30 s.
+- No CI e no computador são **duas rodadas seguidas**: 1ª o smoke, 2ª o sanity (só os principais que o smoke não cobriu).
 - Rodar no computador: `npm run e2e:smoke` (smoke + principal de todas as telas).
 
 ### Ao criar uma tela ou feature nova
@@ -68,14 +69,23 @@ Depois de publicar (dev **e** produção), o job "Conferir o site publicado" (`e
   numa issue só. Quando o cenário volta a passar, a issue vira `done` sem comentário (o e-mail já conta).
 
 ### Ligar o e-mail (uma vez, pelo dono)
-Enquanto não estiver ligado, o resultado continua como comentário na issue "📬 Resultados do CI".
-1. Ativar a verificação em duas etapas da conta Google (se ainda não estiver): https://myaccount.google.com/signinoptions/two-step-verification
-2. Criar uma **senha de app** (nome: "CI Orçamento"): https://myaccount.google.com/apppasswords — copiar as 16 letras.
-3. No GitHub, criar 2 segredos em https://github.com/CaduCondo/projetoOrcamento/settings/secrets/actions/new
-   - `EMAIL_REMETENTE` = o seu Gmail
-   - `EMAIL_SENHA_APP` = as 16 letras
-   - (opcional) `EMAIL_PARA` = outro destino; sem ele, o e-mail vai para o próprio remetente.
-Custo: R$ 0 (Gmail). A senha de app só serve para enviar e pode ser apagada a qualquer hora no mesmo link.
+O e-mail sai pelo **Resend**, a mesma empresa de e-mail que o CI do sistema D'Uvo Enterprise já usa, com o mesmo remetente
+(`noreply@duvoenterprise.com.br`, domínio já verificado lá). O GitHub guarda as chaves **de cada repositório separadas**
+e não deixa um projeto ler a chave do outro: por isso este projeto precisa da sua própria cópia. São 2 segredos:
+1. Criar uma chave no Resend: https://resend.com/api-keys → **Create API Key** → nome "projetoOrcamento", permissão
+   *Sending access*, domínio `duvoenterprise.com.br` → copiar a chave (começa com `re_`; ela só aparece uma vez).
+2. No GitHub, em https://github.com/CaduCondo/projetoOrcamento/settings/secrets/actions/new criar:
+   - `RESEND_API_KEY` = a chave copiada
+   - `EMAIL_PARA` = o e-mail que vai receber (fica em segredo porque este repositório é público)
+Enquanto não estiver ligado, o resultado continua como comentário na issue "📬 Resultados do CI". Custo: R$ 0 (plano grátis do Resend).
+
+### Como é o e-mail (igual ao do D'Uvo)
+Cartão verde/vermelho com rodada, branch, commit e data · totais (cenários, passaram, falharam, instáveis, sucesso, tempo do CI
+e a diferença para a rodada anterior) · **Rodadas de teste**: 1ª Smoke, 2ª Sanity (telas mexidas), 2ª Sistema completo,
+pós-deploy · **Últimas 3 rodadas** (tempo e taxa de sucesso; o histórico guarda 5) · **10 cenários mais lentos** · **os que mais
+ficaram lentos** e **os que mais ficaram rápidos** (vs. rodada anterior) · falhas com link da issue e do Kanban ·
+**commits do pacote** · evidências (relatório com todos os cenários, GitHub Actions, Kanban).
+Só a **última** rodada de uma sequência de envios manda e-mail.
 
 ### Menos e-mails do GitHub
 O GitHub também manda e-mails por conta própria (não dá para desligar pelo código):

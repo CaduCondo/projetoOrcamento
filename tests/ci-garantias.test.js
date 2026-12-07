@@ -43,7 +43,9 @@ test('um aviso só por execução: só DEV e PROD, nunca em PR nem em execução
   assert.match(avisar, /needs: \[smoke, testes, e2e, e2e-nuvem, publicar, conferir-no-ar\]/, 'espera tudo, inclusive a conferência no ar, para avisar uma vez só');
   assert.match(ci, /concurrency:\n  group: ci-\$\{\{ github\.ref \}\}\n  cancel-in-progress: \$\{\{ github\.ref != 'refs\/heads\/main' \}\}/);
   assert.equal((ci.match(/gh api "repos\/\$\{\{ github\.repository \}\}\/issues" -f title/g) || []).length, 0, 'nenhum outro job abre issue por conta própria');
-  assert.equal((ci.match(/enviar-email\.py/g) || []).length, 1, 'o e-mail sai de um lugar só');
+  assert.equal((ci.match(/RESEND_API_KEY: \$\{\{ secrets\.RESEND_API_KEY \}\}/g) || []).length, 1, 'o e-mail sai de um lugar só (o passo do relatório)');
+  assert.match(avisar, /Decidir se esta é a última rodada do ciclo[\s\S]*?run_number > \$\{\{ github\.run_number \}\}/, 'só a última rodada de uma sequência de pushes manda e-mail');
+  assert.match(avisar, /ULTIMA_DO_CICLO: \$\{\{ steps\.ciclo\.outputs\.ultima \}\}/);
 });
 
 test('o histórico (últimas 5) e as fotos das falhas vão para a branch ci-historico, nunca para main/dev', () => {
@@ -51,5 +53,6 @@ test('o histórico (últimas 5) e as fotos das falhas vão para a branch ci-hist
   assert.match(avisar, /contents: write/);
   assert.match(avisar, /git push origin HEAD:ci-historico/);
   assert.doesNotMatch(avisar, /push origin (HEAD:)?(main|dev)\b/);
-  assert.match(avisar, /EMAIL_SENHA_APP: \$\{\{ secrets\.EMAIL_SENHA_APP \}\}/, 'a senha do e-mail vem dos segredos do GitHub, nunca do repositório');
+  assert.match(avisar, /RESEND_API_KEY: \$\{\{ secrets\.RESEND_API_KEY \}\}/, 'a chave do e-mail vem dos segredos do GitHub, nunca do repositório');
+  assert.match(avisar, /EMAIL_PARA: \$\{\{ secrets\.EMAIL_PARA \}\}/, 'o e-mail do dono não fica no repositório público');
 });

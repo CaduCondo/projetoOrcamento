@@ -30,6 +30,9 @@ test('mesmo cenário na rodada rápida e na completa conta uma vez; vale o que r
   assert.equal(j.find(c => c.nome === 'A tela ano cabe').ok, false);
   assert.equal(j.find(c => c.nome === 'A tela mês cabe').fonte, 'e2e');
   assert.equal(juntarCenarios([...smoke, { ...smoke[0], fonte: 'nuvem' }]).length, 3, 'cenário da nuvem com o mesmo nome é outro cenário');
+  const sanity = lerCenarios(resultado, 'sanity').map(c => ({ ...c, ok: true }));
+  assert.equal(juntarCenarios([...sanity, ...completa]).find(c => c.nome === 'A tela mês cabe').fonte, 'e2e', 'sanity e completo com o mesmo cenário: vale o completo');
+  assert.equal(juntarCenarios([...sanity, ...completa]).length, 2);
 });
 
 const falha = { chave: 'A tela ano cabe', funcionalidade: 'Uso no celular', nome: 'A tela ano cabe', erro: 'x', fonte: 'e2e' };
@@ -69,7 +72,7 @@ test('bug do CI que passou de novo e já está done não é mexido de novo a cad
 test('o corpo do bug traz ambiente, passo a passo, massa usada, erro, fotos e como reproduzir', () => {
   const [, f] = lerCenarios(resultado, 'smoke');
   const b = corpoBug({ falha: { ...f, chave: f.nome }, branch: 'main', sha: 'abcdef123', runUrl: 'https://x/run', artefatoUrl: 'https://x/zip', fotos: ['https://raw/foto1.png'] });
-  for (const t of ['**PROD**', 'Rodada rápida', 'A tela ano cabe', 'Uso no celular', '### Passo a passo', '4. ❌ Então a tela cabe', '> Expected: 1',
+  for (const t of ['**PROD**', '1ª rodada - Smoke', 'A tela ano cabe', 'Uso no celular', '### Passo a passo', '4. ❌ Então a tela cabe', '> Expected: 1',
     '### Massa usada', 'ana@exemplo.com', 'Dado que tenho uma conta nova e vazia', '![foto 1 do cenário](https://raw/foto1.png)', 'https://x/run', 'https://x/zip', 'npx playwright test -g "A tela ano cabe"']) assert.ok(b.includes(t), t);
   assert.doesNotMatch(b, /Before Hooks/);
 });
@@ -102,7 +105,7 @@ test('o relato não comenta nas issues de bug (cada comentário vira mais um e-m
   const fonte = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'tools', 'ci', 'relatar.js'), 'utf8');
   const comentarios = fonte.match(/'issue', 'comment'/g) || [];
   assert.equal(comentarios.length, 1, 'o único comentário é o aviso na issue 📬, e só quando o e-mail próprio não está configurado');
-  assert.match(fonte, /if \(env\.EMAIL_CONFIGURADO !== '1'\) \{[\s\S]*?'issue', 'comment'/);
+  assert.match(fonte, /if \(ultima && env\.EMAIL_CONFIGURADO !== '1'\) \{[\s\S]*?'issue', 'comment'/, 'só a última rodada do ciclo avisa, e só sem e-mail próprio');
 });
 
 test('só dá como resolvido o cenário que rodou agora e passou; etapa inteira, só se a etapa passou', () => {
