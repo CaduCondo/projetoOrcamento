@@ -1,8 +1,10 @@
 # language: pt
+@mes
 Funcionalidade: Tela do mês
   Para saber quanto já gastei e quanto ainda vou gastar
   Eu lanço valores nas categorias do mês
 
+  @smoke @principal
   Cenário: Lançar um gasto já pago soma no total pago e continua lá depois de recarregar
     Dado que tenho uma conta nova e vazia
     Quando incluo a categoria "Moradia" nas "Despesas" do mês atual
@@ -12,6 +14,7 @@ Funcionalidade: Tela do mês
     Quando recarrego a página
     Então o total pago de "Despesas" mostra "1.000,00"
 
+  @smoke
   Cenário: Um lançamento só previsto não entra no total pago
     Dado que tenho uma conta nova e vazia
     Quando incluo a categoria "Moradia" nas "Despesas" do mês atual

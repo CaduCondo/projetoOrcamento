@@ -1,12 +1,13 @@
 name: Testes e publicação
 
-# A cada envio ao GitHub: roda os testes. Se for na main ou na dev e os testes passarem,
-# publica o site: PRODUÇÃO na raiz (branch main) e TESTE em /dev/ (branch dev).
-# São dois grupos de testes: os de lógica/tela simulada ("testes") e os de PONTA A PONTA num Chrome de verdade ("e2e").
-# Se qualquer um falhar, NADA é publicado.
-# Ao terminar (push em main/dev): o relatório dos testes é publicado em /relatorio/<branch>/ (só quando tudo passa),
-# cada cenário reprovado vira uma issue `bug` (fecha sozinha quando passa de novo) e o resultado é comentado na issue
-# "📬 Resultados do CI" mencionando o dono: o GitHub manda o e-mail com o resumo e os links (tools/ci/relatar.js).
+# A cada envio ao GitHub, nesta ordem (detalhes e o porquê em docs/TESTES.md):
+# 1) RODADA RÁPIDA (smoke + sanity, no máximo 5 minutos): o caminho que não pode quebrar + o principal de cada tela mexida.
+#    Se ela FALHA, o pacote é barrado ali: a rodada completa NÃO roda e nada é publicado (fail-fast, "build verification test").
+# 2) RODADA COMPLETA: lógica/regras do banco ("testes"), ponta a ponta num Chrome ("e2e") e nuvem com emuladores ("e2e-nuvem").
+# 3) Se tudo passou e é main/dev: publica (PRODUÇÃO na raiz pela main, TESTE em /dev/ pela dev) e confere o site no ar
+#    com uma conta de teste que se apaga sozinha (nunca dado real).
+# 4) UM aviso por execução de DEV/PROD (tools/ci/relatar.js): issues dos cenários que falharam, histórico das últimas 5
+#    execuções (branch ci-historico) e o e-mail "✅/❌ Projeto Gerenciamento Orçamento - DEV/PROD - PASSOU/FALHOU".
 on:
   push:
     branches: [main, dev]
@@ -16,9 +17,67 @@ on:
 permissions:
   contents: read
 
+# Um envio novo na mesma branch cancela a execução anterior que ainda estava rodando (sem e-mail da cancelada).
+# Na main nunca cancela: uma publicação de produção pela metade não pode ficar sem aviso.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
 jobs:
+  smoke:
+    name: Rodada rápida (smoke + sanity)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      artefato-url: ${{ steps.relatorio.outputs.artifact-url }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0                       # histórico para saber quais arquivos o pacote mexeu (sanity)
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: npm ci
+      - name: Versão do Playwright (para o cache do navegador)
+        id: pw
+        run: echo "versao=$(npx playwright --version | awk '{print $2}')" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v4
+        id: cache-navegador
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.pw.outputs.versao }}
+      - name: Instalar o Chrome do Playwright
+        if: steps.cache-navegador.outputs.cache-hit != 'true'
+        run: npx playwright install --with-deps chromium
+      - name: Instalar só as bibliotecas do sistema (navegador já em cache)
+        if: steps.cache-navegador.outputs.cache-hit == 'true'
+        run: npx playwright install-deps chromium
+      - name: Smoke (o que não pode quebrar) + sanity (o principal de cada tela que o pacote mexeu), no máximo 5 minutos
+        timeout-minutes: 6
+        env:
+          BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
+        run: node tools/ci/smoke.js rodar "$BASE" "$GITHUB_SHA"
+      - name: Guardar relatório, fotos e resultado (sempre, passando ou não)
+        id: relatorio
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-smoke-relatorio
+          path: |
+            playwright-report-smoke/
+            test-results-smoke/
+            e2e/resultado-smoke.json
+            e2e/smoke-expressao.txt
+          if-no-files-found: ignore
+          retention-days: 14
+
   testes:
     name: Testes
+    needs: [smoke]                             # rodada completa só se a rápida passou
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -42,6 +101,7 @@ jobs:
 
   e2e:
     name: Testes de ponta a ponta (Chrome)
+    needs: [smoke]
     runs-on: ubuntu-latest
     timeout-minutes: 15
     outputs:
@@ -89,6 +149,7 @@ jobs:
 
   e2e-nuvem:
     name: Testes da nuvem (Chrome + emuladores do Firebase)
+    needs: [smoke]
     runs-on: ubuntu-latest
     timeout-minutes: 15
     outputs:
@@ -174,13 +235,17 @@ jobs:
         with:
           name: e2e-nuvem-relatorio
           path: relatorio-baixado-nuvem
+      - uses: actions/download-artifact@v4
+        with:
+          name: e2e-smoke-relatorio
+          path: relatorio-baixado-smoke
       - name: Trazer o último relatório do outro ambiente (para os dois relatórios ficarem sempre abertos)
         continue-on-error: true                     # se não houver (ou expirou), o outro relatório fica de fora desta vez
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           outro=$([ "$GITHUB_REF_NAME" = main ] && echo dev || echo main)
-          for artefato in e2e-relatorio e2e-nuvem-relatorio; do
+          for artefato in e2e-relatorio e2e-nuvem-relatorio e2e-smoke-relatorio; do
             id=$(gh run list --repo "${{ github.repository }}" --branch "$outro" --event push --status success --limit 5 --json databaseId --jq '.[].databaseId' | while read r; do
                    gh api "repos/${{ github.repository }}/actions/runs/$r/artifacts" --jq ".artifacts[]|select(.name==\"$artefato\" and .expired==false)|.id" | grep -q . && echo "$r" && break
                  done)
@@ -194,6 +259,8 @@ jobs:
           if [ -d relatorio-baixado/playwright-report ]; then cp -r relatorio-baixado/playwright-report "_site/relatorio/${GITHUB_REF_NAME}"; fi
           outro=$([ "$GITHUB_REF_NAME" = main ] && echo dev || echo main)
           if [ -d relatorio-baixado-nuvem/playwright-report-nuvem ]; then cp -r relatorio-baixado-nuvem/playwright-report-nuvem "_site/relatorio/${GITHUB_REF_NAME}-nuvem"; fi
+          if [ -d relatorio-baixado-smoke/playwright-report-smoke ]; then cp -r relatorio-baixado-smoke/playwright-report-smoke "_site/relatorio/${GITHUB_REF_NAME}-smoke"; fi
+          if [ -d relatorio-outro/e2e-smoke-relatorio/playwright-report-smoke ]; then cp -r relatorio-outro/e2e-smoke-relatorio/playwright-report-smoke "_site/relatorio/$outro-smoke"; fi
           if [ -d relatorio-outro/e2e-relatorio/playwright-report ]; then cp -r relatorio-outro/e2e-relatorio/playwright-report "_site/relatorio/$outro"; fi
           if [ -d relatorio-outro/e2e-nuvem-relatorio/playwright-report-nuvem ]; then cp -r relatorio-outro/e2e-nuvem-relatorio/playwright-report-nuvem "_site/relatorio/$outro-nuvem"; fi
           touch _site/.nojekyll
@@ -228,9 +295,10 @@ jobs:
     if: needs.publicar.result == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    outputs:
+      artefato-url: ${{ steps.relatorio.outputs.artifact-url }}
     permissions:
       contents: read
-      issues: write
     env:
       AMBIENTE: ${{ github.ref_name == 'main' && 'prod' || 'dev' }}
       SITE_URL: ${{ github.ref_name == 'main' && format('https://{0}.github.io/{1}/', github.repository_owner, github.event.repository.name) || format('https://{0}.github.io/{1}/dev/', github.repository_owner, github.event.repository.name) }}
@@ -245,15 +313,8 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - name: Conferir o site no ar (carimbo do commit testado, página, ciclo real com limpeza da conta de teste)
         run: npm run e2e:publicado
-      - name: Avisar se a conferência falhou (issue urgente; pode haver conta de teste para remover à mão)
-        if: failure()
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          gh api "repos/${{ github.repository }}/issues" -f title="Conferência do site no ar FALHOU ($AMBIENTE, ${GITHUB_SHA::7})" \
-            -f body="A conferência depois de publicar reprovou. Veja o log: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}. Se o log disser 'LIMPEZA FALHOU', há uma conta de teste (e-mail teste-auto+...@example.com) para remover à mão no Firebase." \
-            -f "labels[]=bug" -f "labels[]=ci-automatico" -f "labels[]=P0" >/dev/null || true
       - uses: actions/upload-artifact@v4
+        id: relatorio
         if: always()
         with:
           name: conferir-no-ar
@@ -265,39 +326,94 @@ jobs:
 
   avisar:
     name: Avisar o resultado (issues e e-mail)
-    needs: [testes, e2e, e2e-nuvem, publicar]
-    if: always() && github.event_name != 'pull_request'
+    needs: [smoke, testes, e2e, e2e-nuvem, publicar, conferir-no-ar]
+    # UM aviso por execução, só de DEV (dev) e PROD (main). Nunca em PR, em branch de trabalho ou em execução cancelada.
+    if: ${{ !cancelled() && github.event_name != 'pull_request' && (github.ref_name == 'main' || github.ref_name == 'dev') }}
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
-      contents: read
+      contents: write                               # grava o histórico (últimas 5) e as fotos das falhas na branch ci-historico
       issues: write
+      actions: read                                 # tempo de cada etapa desta execução
+    env:
+      AMB: ${{ github.ref_name == 'main' && 'prod' || 'dev' }}
     steps:
       - uses: actions/checkout@v4
+      - name: Abrir o histórico (branch ci-historico; criada na primeira vez)
+        run: |
+          if git fetch --depth=50 origin ci-historico; then git worktree add -B ci-historico ci-historico FETCH_HEAD
+          else git worktree add --orphan -b ci-historico ci-historico; fi
       - uses: actions/download-artifact@v4
-        continue-on-error: true                     # se os testes nem chegaram a rodar, não há relatório
+        continue-on-error: true                     # se a etapa nem rodou, não há relatório
+        with:
+          name: e2e-smoke-relatorio
+          path: baixado/smoke
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
         with:
           name: e2e-relatorio
-          path: relatorio-baixado
+          path: baixado/e2e
       - uses: actions/download-artifact@v4
         continue-on-error: true
         with:
           name: e2e-nuvem-relatorio
-          path: relatorio-baixado-nuvem
-      - name: Abrir/fechar issues de bug e comentar o resultado
+          path: baixado/nuvem
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          name: conferir-no-ar
+          path: baixado/publicado
+      - name: Issues das falhas, histórico e relatório
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           REPO: ${{ github.repository }}
           BRANCH: ${{ github.ref_name }}
           SHA: ${{ github.sha }}
+          BEFORE: ${{ github.event.before }}
+          RUN_ID: ${{ github.run_id }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          ARTEFATO_SMOKE_URL: ${{ needs.smoke.outputs.artefato-url }}
           ARTEFATO_URL: ${{ needs.e2e.outputs.artefato-url }}
           ARTEFATO_NUVEM_URL: ${{ needs.e2e-nuvem.outputs.artefato-url }}
-          PAGINA_URL: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/relatorio/${{ github.ref_name }}/
-          PAGINA_NUVEM_URL: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/relatorio/${{ github.ref_name }}-nuvem/
+          ARTEFATO_CONFERIR_URL: ${{ needs.conferir-no-ar.outputs.artefato-url }}
+          R_SMOKE: ${{ needs.smoke.result }}
           R_TESTES: ${{ needs.testes.result }}
           R_E2E: ${{ needs.e2e.result }}
           R_E2E_NUVEM: ${{ needs.e2e-nuvem.result }}
           R_PUBLICAR: ${{ needs.publicar.result }}
-          RESULTADO_JSON: relatorio-baixado/e2e/resultado.json
-          RESULTADO_NUVEM_JSON: relatorio-baixado-nuvem/e2e/resultado-nuvem.json
+          R_CONFERIR: ${{ needs.conferir-no-ar.result }}
+          RESULTADO_SMOKE_JSON: baixado/smoke/e2e/resultado-smoke.json
+          RESULTADO_JSON: baixado/e2e/e2e/resultado.json
+          RESULTADO_NUVEM_JSON: baixado/nuvem/e2e/resultado-nuvem.json
+          RESULTADO_PUBLICADO_JSON: baixado/publicado/e2e/resultado-publicado.json
+          EVIDENCIAS_DIRS: baixado/smoke,baixado/e2e,baixado/nuvem,baixado/publicado
+          HISTORICO_DIR: ci-historico
+          EMAIL_CONFIGURADO: ${{ secrets.EMAIL_SENHA_APP != '' && '1' || '0' }}
         run: node tools/ci/relatar.js
+      - name: Guardar o histórico (só as últimas 5 execuções de cada ambiente)
+        continue-on-error: true                     # sem histórico desta vez, o e-mail sai do mesmo jeito
+        working-directory: ci-historico
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -q -m "Histórico do CI: $AMB, execução ${{ github.run_id }}" || exit 0
+          for i in 1 2 3 4; do
+            git push origin HEAD:ci-historico && exit 0
+            git pull -q --rebase origin ci-historico || true; sleep $((i * 3))
+          done
+          exit 1
+      - name: Enviar o e-mail do relatório
+        env:
+          EMAIL_REMETENTE: ${{ secrets.EMAIL_REMETENTE }}
+          EMAIL_SENHA_APP: ${{ secrets.EMAIL_SENHA_APP }}
+          EMAIL_PARA: ${{ secrets.EMAIL_PARA }}
+        run: python tools/ci/enviar-email.py relatorio-ci
+      - name: Guardar o e-mail montado (para conferir como ficou)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: relatorio-email
+          path: relatorio-ci/
+          if-no-files-found: ignore
+          retention-days: 14

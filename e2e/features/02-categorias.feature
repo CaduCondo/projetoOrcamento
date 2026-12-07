@@ -1,8 +1,10 @@
 # language: pt
+@categorias
 Funcionalidade: Categorias
   Para organizar meu dinheiro do meu jeito
   Eu crio, edito e excluo categorias
 
+  @smoke @principal
   Cenário: Criar uma categoria de despesa com dia e ícone e ela continuar lá depois de recarregar
     Dado que tenho uma conta nova e vazia
     Quando crio a categoria de despesa "Academia" com o dia 10 e o ícone "🎮"

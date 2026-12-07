@@ -1,8 +1,10 @@
 # language: pt
+@feedback
 Funcionalidade: Feedback pelo menu do perfil
   Para o dono do app saber o que as pessoas acham
   Quem usa o app escreve uma mensagem no menu da foto/nome e ela chega ao dono
 
+  @principal
   Cenário: Enviar feedback e o dono lê em Ajustes, mesmo depois de recarregar
     Dado que tenho uma conta nova e vazia
     Quando abro o Feedback pelo menu do usuário

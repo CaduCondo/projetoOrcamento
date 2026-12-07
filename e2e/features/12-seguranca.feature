@@ -1,4 +1,5 @@
 # language: pt
+@seguranca
 Funcionalidade: Texto digitado nunca vira código
   Para ninguém conseguir invadir o sistema escrevendo código num campo
   Tudo o que eu (ou um arquivo importado) escrevo aparece como texto e nunca é executado
@@ -38,6 +39,7 @@ Funcionalidade: Texto digitado nunca vira código
     Então todos os endereços pedidos são do próprio site
     E as fontes Inter e Space Grotesk foram carregadas do próprio site
 
+  @principal
   Cenário: A política de conteúdo bloqueia código que não é do app, mesmo injetado direto na página
     Dado que tenho uma conta nova e vazia
     Quando tento executar na página código que não é do app: script embutido, texto como código, script de outro endereço e atributo de evento

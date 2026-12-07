@@ -12,6 +12,14 @@ pluggy-teste*.json
 # testes E2E (gerados a cada execução)
 e2e/.features-gen/
 e2e/resultado.json
+# rodada rápida (smoke + sanity)
+e2e/.features-gen-smoke/
+e2e/resultado-smoke.json
+e2e/smoke-expressao.txt
+test-results-smoke/
+playwright-report-smoke/
+# relatório do CI montado localmente
+relatorio-ci/
 test-results/
 playwright-report/
 e2e/.estado/
