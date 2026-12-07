@@ -3,7 +3,7 @@
    2) quando o cenário volta a passar, marca a issue como `done` (sem comentar: cada comentário vira e-mail);
    3) produção publicada: o que estava `done` vira `em-producao` e fecha;
    4) guarda o resultado no histórico (só as últimas 5 execuções de cada ambiente, na branch `ci-historico`);
-   5) monta o e-mail do relatório (tools/ci/email.js) em relatorio-ci/ — quem envia é tools/ci/enviar-email.js (Resend).
+   5) monta o e-mail do relatório (tools/ci/email.js) e envia pelo Resend (tools/ci/enviar-email.js), só na última rodada do ciclo.
       Sem e-mail configurado, comenta UMA vez na issue "📬 Resultados do CI" (o GitHub avisa por e-mail).
    Só usa o `gh` (logado no Actions pelo GITHUB_TOKEN). Com DRY_RUN=1 apenas mostra o que faria.
    As funções puras (sem rede) são exportadas e testadas em tests/ci-relatar.test.js e tests/ci-email.test.js. */
@@ -11,6 +11,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { execFileSync } = require('node:child_process');
 const email = require('./email');
+const { enviar } = require('./enviar-email');
 
 const ANSI = /\u001b\[[0-9;]*m/g;
 const limpar = t => String(t || '').replace(ANSI, '').trim();
@@ -168,7 +169,7 @@ function gh(args, entrada) {
 const ghJson = (args, padrao) => { try { const t = gh(args); return t && t.trim() ? JSON.parse(t) : padrao; } catch (e) { console.error('aviso: ' + e.message.split('\n')[0]); return padrao; } };
 const lerJson = (arq, padrao) => { try { return JSON.parse(fs.readFileSync(arq, 'utf8')); } catch { return padrao; } };
 
-function principal() {
+async function principal() {
   const env = process.env;
   const { BRANCH: branch, REPO: repo, RUN_URL: runUrl, SHA: sha } = env;
   const runId = env.RUN_ID || (runUrl || '').split('/').pop();
@@ -269,8 +270,7 @@ function principal() {
   const rodadas = email.montarRodadas({ brutos, segundos, jobs, tempos, branch });
   const m = email.montarEmail({ branch, sha, repo, runUrl, runNumero: env.RUN_NUMBER, data, jobs, cenarios, rodadas, historico, atual, falhas, issues, commits, links, promovidas, voltaram: fechar });
   fs.writeFileSync(path.join(saida, 'assunto.txt'), m.assunto);
-  fs.writeFileSync(path.join(saida, 'enviar.txt'), ultima ? 'sim' : 'nao');
-  fs.writeFileSync(path.join(saida, 'email.html'), m.html);
+    fs.writeFileSync(path.join(saida, 'email.html'), m.html);
   fs.writeFileSync(path.join(saida, 'resumo.md'), m.texto);
   if (env.GITHUB_STEP_SUMMARY) fs.appendFileSync(env.GITHUB_STEP_SUMMARY, m.texto + '\n');
 
@@ -282,8 +282,9 @@ function principal() {
     else if (fixa.state === 'closed') gh(['issue', 'reopen', String(numero), '--repo', repo]);
     gh(['issue', 'comment', String(numero), '--repo', repo, '--body-file', '-'], `${m.texto}\n\n@${repo.split('/')[0]}\n\n---\n_Gerado automaticamente pelo CI (tools/ci/relatar.js)._`);
   }
+  if (ultima && env.EMAIL_CONFIGURADO === '1') await enviar(m);
   console.log(`${m.assunto} · bugs novos: ${criar.length} · voltaram a passar: ${fechar.length} · em produção: ${promovidas.length} · histórico: ${historico.length} execução(ões) · e-mail ${!ultima ? 'NÃO enviado (há rodada mais nova da branch)' : env.EMAIL_CONFIGURADO === '1' ? 'pronto para envio' : 'não configurado (comentário na issue 📬)'}`);
 }
 
 module.exports = { lerCenarios, juntarCenarios, planejar, criarPodeFechar, corpoBug, tituloBug, limpar, issuesParaProducao, preCondicoes, massaDe, fotoLocal, slug, MAX_ISSUES_NOVAS, CHAVE_MUITAS };
-if (require.main === module) principal();
+if (require.main === module) principal().catch(e => { console.error(e); process.exit(1); });

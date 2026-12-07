@@ -128,20 +128,25 @@ test('formatos de tempo iguais aos do e-mail do D\'Uvo', () => {
   assert.equal(e.fmtMs(31000), '31s');
 });
 
-test('envio pelo Resend: remetente do domínio verificado, assunto, HTML e texto; sem segredos ou com rodada mais nova, não envia', async () => {
-  const { montarPedido, DE } = require('../tools/ci/enviar-email');
-  const pasta = fs.mkdtempSync(path.join(os.tmpdir(), 'ci-email-'));
-  fs.writeFileSync(path.join(pasta, 'assunto.txt'), '✅ Projeto Gerenciamento Orçamento - DEV - PASSOU\n');
-  fs.writeFileSync(path.join(pasta, 'email.html'), '<p>oi</p>');
-  fs.writeFileSync(path.join(pasta, 'resumo.md'), 'oi');
-  const p = montarPedido(pasta, ['a@exemplo.com']);
-  assert.match(DE, /noreply@duvoenterprise\.com\.br/, 'mesmo domínio já verificado no Resend do outro projeto');
-  assert.deepEqual([p.subject, p.html, p.text, p.to], ['✅ Projeto Gerenciamento Orçamento - DEV - PASSOU', '<p>oi</p>', 'oi', ['a@exemplo.com']]);
+test('envio pelo Resend: remetente do domínio verificado, assunto, HTML e texto; sem segredos não envia nem quebra', async () => {
+  const { enviar, DE } = require('../tools/ci/enviar-email');
+  assert.match(DE, /^Orçamento CI <noreply@duvoenterprise\.com\.br>$/, 'mesmo domínio já verificado no Resend do outro projeto');
+  const email = { assunto: '✅ Projeto Gerenciamento Orçamento - DEV - PASSOU', html: '<p>oi</p>', texto: 'oi' };
+  const pedidos = [];
+  const buscar = async (url, op) => { pedidos.push({ url, op }); return { ok: true }; };
+  assert.equal(await enviar(email, { chave: 're_x', paraTexto: 'a@exemplo.com, b@exemplo.com', buscar }), 'enviado');
+  assert.equal(pedidos[0].url, 'https://api.resend.com/emails');
+  assert.equal(pedidos[0].op.headers.Authorization, 'Bearer re_x');
+  assert.deepEqual(JSON.parse(pedidos[0].op.body), { from: DE, to: ['a@exemplo.com', 'b@exemplo.com'], subject: email.assunto, html: '<p>oi</p>', text: 'oi' });
+  assert.equal(await enviar(email, { chave: '', paraTexto: 'a@exemplo.com', buscar }), 'sem-configuracao');
+  assert.equal(await enviar(email, { chave: 're_x', paraTexto: '', buscar }), 'sem-configuracao');
+  assert.equal(pedidos.length, 1, 'sem chave ou sem destino, nada vai para a rede');
+  assert.equal(await enviar(email, { chave: 're_x', paraTexto: 'a@exemplo.com', buscar: async () => ({ ok: false, status: 403, text: async () => 'não' }) }), 'recusado', 'recusa do Resend não derruba o CI');
+  assert.equal(await enviar(email, { chave: 're_x', paraTexto: 'a@exemplo.com', buscar: async () => { throw new Error('rede'); } }), 'erro');
   const fonte = fs.readFileSync(path.join(__dirname, '..', 'tools', 'ci', 'enviar-email.js'), 'utf8');
-  assert.match(fonte, /https:\/\/api\.resend\.com\/emails/);
-  assert.match(fonte, /if \(!chave \|\| !para\.length\)/, 'sem a chave ou o destino, só avisa (não quebra o CI)');
-  assert.match(fonte, /enviar\.txt[\s\S]*?'nao'/, 'rodada que não é a última do ciclo não manda e-mail');
   assert.doesNotMatch(fonte, /@gmail\.com/, 'o e-mail do dono não fica no repositório (público)');
+  const relatar = fs.readFileSync(path.join(__dirname, '..', 'tools', 'ci', 'relatar.js'), 'utf8');
+  assert.match(relatar, /if \(ultima && env\.EMAIL_CONFIGURADO === '1'\) await enviar\(m\)/, 'só a última rodada do ciclo manda e-mail');
 });
 
 test('o e-mail mostra só as 3 últimas rodadas (o histórico guarda 5), e diferença menor que meio segundo é "igual"', () => {

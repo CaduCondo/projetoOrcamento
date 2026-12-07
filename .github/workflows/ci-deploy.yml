@@ -378,7 +378,7 @@ jobs:
           novas=$(gh api "repos/${{ github.repository }}/actions/runs?branch=${{ github.ref_name }}&event=push&per_page=30" \
             --jq "[.workflow_runs[] | select(.name == \"${{ github.workflow }}\" and .run_number > ${{ github.run_number }} and .status != \"completed\")] | length" || echo 0)
           if [ "${novas:-0}" -gt 0 ]; then echo "ultima=nao" >> "$GITHUB_OUTPUT"; echo "Há rodada mais nova: esta não manda e-mail."; else echo "ultima=sim" >> "$GITHUB_OUTPUT"; fi
-      - name: Issues das falhas, histórico e relatório
+      - name: Issues das falhas, histórico, relatório e e-mail
         env:
           ULTIMA_DO_CICLO: ${{ steps.ciclo.outputs.ultima }}
           RUN_NUMBER: ${{ github.run_number }}
@@ -407,6 +407,8 @@ jobs:
           EVIDENCIAS_DIRS: baixado/smoke,baixado/e2e,baixado/nuvem,baixado/publicado
           HISTORICO_DIR: ci-historico
           EMAIL_CONFIGURADO: ${{ secrets.RESEND_API_KEY != '' && secrets.EMAIL_PARA != '' && '1' || '0' }}
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}       # o e-mail sai daqui, pelo Resend (como o CI do D'Uvo)
+          EMAIL_PARA: ${{ secrets.EMAIL_PARA }}
         run: node tools/ci/relatar.js
       - name: Guardar o histórico (só as últimas 5 execuções de cada ambiente)
         continue-on-error: true                     # sem histórico desta vez, o e-mail sai do mesmo jeito
@@ -421,11 +423,6 @@ jobs:
             git pull -q --rebase origin ci-historico || true; sleep $((i * 3))
           done
           exit 1
-      - name: Enviar o e-mail do relatório (Resend, como o CI do D'Uvo)
-        env:
-          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
-          EMAIL_PARA: ${{ secrets.EMAIL_PARA }}
-        run: node tools/ci/enviar-email.js relatorio-ci
       - name: Guardar o e-mail montado (para conferir como ficou)
         if: always()
         uses: actions/upload-artifact@v4
