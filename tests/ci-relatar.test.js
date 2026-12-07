@@ -115,3 +115,8 @@ test('só dá como resolvido o cenário que rodou agora e passou; etapa inteira,
   assert.equal(criarPodeFechar({ jobs: { ...jobs, testes: 'success' }, cenarios: [], amb: 'DEV' })(tituloBug('dev', 'Testes de lógica ou regras do banco reprovaram')), true);
   assert.equal(criarPodeFechar({ jobs: { ...jobs, conferir: 'success' }, cenarios: [], amb: 'PROD' })(tituloBug('main', 'Conferência do site no ar falhou (PROD)')), true);
 });
+
+test('nome de cenário com barra, aspas, $ ou crase vai escapado no comando de reproduzir', () => {
+  const b = corpoBug({ falha: { ...falha, nome: 'Texto "a\\b" $x `y`' }, branch: 'dev', sha: 'a', runUrl: 'u' });
+  assert.ok(b.includes('npx playwright test -g "Texto \\"a\\\\b\\" \\$x \\`y\\`"'), b.split('\n').find(l => l.includes('-g')));
+});

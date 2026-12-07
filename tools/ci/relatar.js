@@ -128,7 +128,7 @@ function corpoBug({ falha, branch, sha, runUrl, artefatoUrl, fotos = [] }) {
   const amb = email.ambienteDe(branch);
   const passos = falha.passos || [];
   const cmd = [...(COMO_REPRODUZIR[falha.fonte] || COMO_REPRODUZIR.e2e)];
-  if (['e2e', 'smoke', undefined].includes(falha.fonte) && falha.nome && !falha.agrupadas) cmd.push(`npx playwright test -g "${falha.nome.replace(/"/g, '\\"')}"`);
+  if (['e2e', 'smoke', undefined].includes(falha.fonte) && falha.nome && !falha.agrupadas) cmd.push(`npx playwright test -g "${falha.nome.replace(/[\\"$`]/g, '\\$&')}"`);
   const pre = preCondicoes(passos);
   return [
     `**Achado pelos testes automáticos (CI)** em **${amb}** (branch \`${branch}\`, commit ${String(sha || '').slice(0, 7)}).`,
