@@ -1,22 +1,38 @@
 /* Regras do relato automático do CI (tools/ci/relatar.js): sem rede, com resultado.json inventado. */
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { lerCenarios, planejar, resumo, corpoBug, tituloBug, issuesParaProducao } = require('../tools/ci/relatar');
+const { lerCenarios, juntarCenarios, planejar, criarPodeFechar, corpoBug, tituloBug, issuesParaProducao, preCondicoes, massaDe, MAX_ISSUES_NOVAS, CHAVE_MUITAS } = require('../tools/ci/relatar');
 
 const resultado = { suites: [{ title: '10-celular.feature.spec.js', suites: [{ title: 'Uso no celular', specs: [
-  { title: 'A tela mês cabe', ok: true, tests: [{ status: 'expected', results: [{ status: 'passed' }] }] },
-  { title: 'A tela ano cabe', ok: false, tests: [{ status: 'unexpected', results: [{ status: 'failed', error: { message: '\u001b[31mExpected: 1\u001b[39m\nReceived: 9' } }] }] },
+  { title: 'A tela mês cabe', ok: true, tags: ['celular'], tests: [{ status: 'expected', results: [{ status: 'passed', duration: 1200, steps: [{ title: 'Dado que tenho uma conta nova e vazia', duration: 300 }] }] }] },
+  { title: 'A tela ano cabe', ok: false, tests: [{ status: 'unexpected', results: [{ status: 'failed', duration: 3400, error: { message: '\u001b[31mExpected: 1\u001b[39m\nReceived: 9' },
+    steps: [{ title: 'Before Hooks', duration: 5 }, { title: 'Dado que tenho uma conta nova e vazia', duration: 300 }, { title: 'E lancei "Aluguel" de "1.000,00"', duration: 100 }, { title: 'Quando abro a tela "Ano"', duration: 200 }, { title: 'Então a tela cabe', duration: 50, error: { message: '\u001b[31mExpected: 1\u001b[39m' } }],
+    attachments: [{ name: 'screenshot', contentType: 'image/png', path: '/home/runner/work/p/p/test-results/x/test-failed-1.png' }, { name: 'trace', contentType: 'application/zip', path: '/t.zip' }] }] }] },
 ] }] }] };
 
-test('lê cenários e separa os que reprovaram, sem códigos de cor no erro', () => {
-  const c = lerCenarios(resultado);
+test('lê cenários e separa os que reprovaram, sem códigos de cor no erro, com tempo, passos e fotos', () => {
+  const c = lerCenarios(resultado, 'e2e');
   assert.equal(c.length, 2);
   assert.deepEqual(c.map(x => x.ok), [true, false]);
   assert.equal(c[1].funcionalidade, 'Uso no celular');
   assert.equal(c[1].erro, 'Expected: 1\nReceived: 9');
+  assert.equal(c[1].ms, 3400);
+  assert.deepEqual(c[1].passos.map(p => p.ok), [true, true, true, false], 'os ganchos internos (Before Hooks) não entram no passo a passo');
+  assert.equal(c[1].passos[3].erro, 'Expected: 1');
+  assert.deepEqual(c[1].fotos, ['/home/runner/work/p/p/test-results/x/test-failed-1.png'], 'só imagens são evidência visual');
+  assert.equal(c[0].fonte, 'e2e');
 });
 
-const falha = { chave: 'A tela ano cabe', funcionalidade: 'Uso no celular', nome: 'A tela ano cabe', erro: 'x' };
+test('mesmo cenário na rodada rápida e na completa conta uma vez; vale o que reprovou, e no empate o da completa', () => {
+  const smoke = lerCenarios(resultado, 'smoke'), completa = lerCenarios(resultado, 'e2e').map(c => ({ ...c, ok: true }));
+  const j = juntarCenarios([...smoke, ...completa]);
+  assert.equal(j.length, 2);
+  assert.equal(j.find(c => c.nome === 'A tela ano cabe').ok, false);
+  assert.equal(j.find(c => c.nome === 'A tela mês cabe').fonte, 'e2e');
+  assert.equal(juntarCenarios([...smoke, { ...smoke[0], fonte: 'nuvem' }]).length, 3, 'cenário da nuvem com o mesmo nome é outro cenário');
+});
+
+const falha = { chave: 'A tela ano cabe', funcionalidade: 'Uso no celular', nome: 'A tela ano cabe', erro: 'x', fonte: 'e2e' };
 
 test('cenário reprovado sem issue aberta: cria; com issue aberta: não duplica', () => {
   assert.equal(planejar({ branch: 'dev', falhas: [falha], abertas: [], podeFechar: () => true }).criar.length, 1);
@@ -25,39 +41,49 @@ test('cenário reprovado sem issue aberta: cria; com issue aberta: não duplica'
   assert.deepEqual([p.criar.length, p.fechar.length], [0, 0]);
 });
 
+test('pacote muito quebrado: no máximo 10 issues novas, o resto vai junto numa só (sem enxurrada de e-mails)', () => {
+  const muitas = Array.from({ length: 25 }, (_, i) => ({ ...falha, chave: 'C' + i, nome: 'C' + i }));
+  const p = planejar({ branch: 'dev', falhas: muitas, abertas: [], podeFechar: () => true });
+  assert.equal(p.criar.length, MAX_ISSUES_NOVAS);
+  const agrupada = p.criar.find(c => c.falha.chave === CHAVE_MUITAS);
+  assert.ok(agrupada, 'existe a issue que agrupa o resto');
+  assert.equal(agrupada.falha.agrupadas.length, 25 - (MAX_ISSUES_NOVAS - 1), 'nenhum cenário reprovado fica de fora');
+  assert.equal(planejar({ branch: 'dev', falhas: muitas.slice(0, 10), abertas: [], podeFechar: () => true }).criar.length, 10, 'até 10, uma issue por cenário');
+});
+
 test('issue aberta de cenário que voltou a passar fecha; de outra branch nunca é mexida', () => {
   const abertas = [{ number: 7, title: tituloBug('dev', 'A tela ano cabe') }, { number: 8, title: tituloBug('main', 'Outro') }];
   assert.deepEqual(planejar({ branch: 'dev', falhas: [], abertas, podeFechar: () => true }).fechar, [7]);
 });
 
-test('não fecha issue quando não dá para saber (execução não gerou resultado)', () => {
+test('não fecha issue quando não dá para saber (o cenário não rodou nesta execução)', () => {
   const abertas = [{ number: 7, title: tituloBug('dev', 'A tela ano cabe') }];
   assert.deepEqual(planejar({ branch: 'dev', falhas: [], abertas, podeFechar: () => false }).fechar, []);
 });
 
-test('resumo diz a verdade: reprovado não aparece como passou, e menciona o dono e os links', () => {
-  const cenarios = lerCenarios(resultado);
-  const r = resumo({ branch: 'dev', jobs: { testes: 'success', e2e: 'failure', publicar: 'skipped' }, cenarios, falhas: [falha], runUrl: 'https://x/run', artefatoUrl: 'https://x/zip', paginaUrl: 'https://x/rel', sha: 'abcdef123' });
-  assert.match(r, /^❌ Algo reprovou/);
-  assert.match(r, /1 de 2 cenários passaram/);
-  assert.match(r, /A tela ano cabe/);
-  assert.match(r, /@CaduCondo/);
-  assert.match(r, /x\/zip/);
-  assert.doesNotMatch(r, /x\/rel/, 'sem publicação não há página de relatório');
-  const ok = resumo({ branch: 'dev', jobs: { testes: 'success', e2e: 'success', publicar: 'success' }, cenarios: [cenarios[0]], falhas: [], runUrl: 'u', paginaUrl: 'https://x/rel', sha: 'a' });
-  assert.match(ok, /^✅ Tudo passou/);
-  assert.match(ok, /x\/rel/);
+test('bug do CI que passou de novo e já está done não é mexido de novo a cada execução', () => {
+  const abertas = [{ number: 7, title: tituloBug('dev', 'X'), labels: [{ name: 'bug' }, { name: 'done' }] }, { number: 8, title: tituloBug('dev', 'Y'), labels: [{ name: 'bug' }] }];
+  assert.deepEqual(planejar({ branch: 'dev', falhas: [], abertas, podeFechar: () => true }).fechar, [8]);
 });
 
-test('o corpo do bug traz cenário, erro, evidência e como reproduzir', () => {
-  const b = corpoBug({ falha, branch: 'dev', sha: 'abcdef123', runUrl: 'https://x/run', artefatoUrl: 'https://x/zip' });
-  for (const t of ['A tela ano cabe', 'Uso no celular', 'https://x/run', 'https://x/zip', 'npx playwright test -g "A tela ano cabe"']) assert.ok(b.includes(t), t);
+test('o corpo do bug traz ambiente, passo a passo, massa usada, erro, fotos e como reproduzir', () => {
+  const [, f] = lerCenarios(resultado, 'smoke');
+  const b = corpoBug({ falha: { ...f, chave: f.nome }, branch: 'main', sha: 'abcdef123', runUrl: 'https://x/run', artefatoUrl: 'https://x/zip', fotos: ['https://raw/foto1.png'] });
+  for (const t of ['**PROD**', 'Rodada rápida', 'A tela ano cabe', 'Uso no celular', '### Passo a passo', '4. ❌ Então a tela cabe', '> Expected: 1',
+    '### Massa usada', 'ana@exemplo.com', 'Dado que tenho uma conta nova e vazia', '![foto 1 do cenário](https://raw/foto1.png)', 'https://x/run', 'https://x/zip', 'npx playwright test -g "A tela ano cabe"']) assert.ok(b.includes(t), t);
+  assert.doesNotMatch(b, /Before Hooks/);
 });
 
-test('testes passaram mas a publicação falhou: o aviso NÃO diz que tudo passou', () => {
-  const r = resumo({ branch: 'dev', jobs: { testes: 'success', e2e: 'success', publicar: 'failure' }, cenarios: [], falhas: [], runUrl: 'u', sha: 'a' });
-  assert.match(r, /^⚠️ Os testes passaram, mas a publicação do site falhou/);
-  assert.doesNotMatch(r, /Tudo passou/);
+test('pré-condições são os passos "Dado"/"E" antes da primeira ação', () => {
+  assert.deepEqual(preCondicoes([{ titulo: 'Dado a' }, { titulo: 'E b' }, { titulo: 'Quando c' }, { titulo: 'E d' }]), ['Dado a', 'E b']);
+});
+
+test('a massa da conferência no ar diz que a conta é de teste e é apagada (nunca dado real)', () => {
+  const m = massaDe('publicado', 'PROD').join(' ');
+  assert.match(m, /teste-auto\+/);
+  assert.match(m, /APAGADA/);
+  assert.match(m, /nenhum dado real/);
+  assert.match(massaDe('nuvem', 'DEV').join(' '), /EMULADORES/);
 });
 
 test('quadro: só o que está done e aberto sobe para produção (épico, PR e outros estados ficam)', () => {
@@ -72,29 +98,25 @@ test('quadro: só o que está done e aberto sobe para produção (épico, PR e o
   assert.deepEqual(issuesParaProducao(abertas), [1, 5]);
 });
 
-test('bug do CI que passou de novo e já está done não é comentado de novo a cada execução', () => {
-  const abertas = [{ number: 7, title: tituloBug('dev', 'X'), labels: [{ name: 'bug' }, { name: 'done' }] }, { number: 8, title: tituloBug('dev', 'Y'), labels: [{ name: 'bug' }] }];
-  assert.deepEqual(planejar({ branch: 'dev', falhas: [], abertas, podeFechar: () => true }).fechar, [8]);
+test('o relato não comenta nas issues de bug (cada comentário vira mais um e-mail)', () => {
+  const fonte = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'tools', 'ci', 'relatar.js'), 'utf8');
+  const comentarios = fonte.match(/'issue', 'comment'/g) || [];
+  assert.equal(comentarios.length, 1, 'o único comentário é o aviso na issue 📬, e só quando o e-mail próprio não está configurado');
+  assert.match(fonte, /if \(env\.EMAIL_CONFIGURADO !== '1'\) \{[\s\S]*?'issue', 'comment'/);
 });
 
-test('o aviso lista as issues que foram para produção', () => {
-  const r = resumo({ branch: 'main', jobs: { testes: 'success', e2e: 'success', publicar: 'success' }, cenarios: [], falhas: [], runUrl: 'u', sha: 'a', promovidas: [49, 11] });
-  assert.match(r, /No ar na produção.*#49, #11/);
+test('só dá como resolvido o cenário que rodou agora e passou; etapa inteira, só se a etapa passou', () => {
+  const jobs = { smoke: 'failure', testes: 'skipped', e2e: 'skipped', nuvem: 'skipped', publicar: 'skipped', conferir: 'skipped' };
+  const pode = criarPodeFechar({ jobs, cenarios: [{ nome: 'A', ok: true }, { nome: 'B', ok: false }], amb: 'DEV' });
+  assert.equal(pode(tituloBug('dev', 'A')), true, 'rodou e passou');
+  assert.equal(pode(tituloBug('dev', 'B')), false, 'rodou e reprovou');
+  assert.equal(pode(tituloBug('dev', 'C')), false, 'não rodou (barrado no smoke): não dá para saber');
+  assert.equal(pode(tituloBug('dev', 'Testes de lógica ou regras do banco reprovaram')), false, 'etapa pulada não conta como passou');
+  assert.equal(criarPodeFechar({ jobs: { ...jobs, testes: 'success' }, cenarios: [], amb: 'DEV' })(tituloBug('dev', 'Testes de lógica ou regras do banco reprovaram')), true);
+  assert.equal(criarPodeFechar({ jobs: { ...jobs, conferir: 'success' }, cenarios: [], amb: 'PROD' })(tituloBug('main', 'Conferência do site no ar falhou (PROD)')), true);
 });
 
-test('testes da nuvem: aparecem no aviso com a contagem própria, e reprovar na nuvem faz o aviso dizer que algo reprovou', () => {
-  const nuvem = [{ nome: 'A', ok: true, nuvem: true }, { nome: 'B', ok: false, nuvem: true }];
-  const r = resumo({ branch: 'dev', jobs: { testes: 'success', e2e: 'success', e2eNuvem: 'failure', publicar: 'skipped' }, cenarios: nuvem, falhas: [{ chave: 'B', nuvem: true }], runUrl: 'u', sha: 'a', artefatoNuvemUrl: 'https://x/nuvem.zip' });
-  assert.match(r, /^❌ Algo reprovou/);
-  assert.match(r, /Testes da nuvem.*failure — 1 de 2 cenários passaram/);
-  assert.match(r, /x\/nuvem\.zip/);
-  const ok = resumo({ branch: 'dev', jobs: { testes: 'success', e2e: 'success', e2eNuvem: 'success', publicar: 'success' }, cenarios: [{ nome: 'A', ok: true, nuvem: true }], falhas: [], runUrl: 'u', sha: 'a', paginaNuvemUrl: 'https://x/rel-nuvem/' });
-  assert.match(ok, /^✅ Tudo passou/);
-  assert.match(ok, /x\/rel-nuvem/);
-});
-
-test('aviso sem informação da nuvem (execução antiga) não inventa linha nem reprova', () => {
-  const r = resumo({ branch: 'dev', jobs: { testes: 'success', e2e: 'success', publicar: 'success' }, cenarios: [], falhas: [], runUrl: 'u', sha: 'a' });
-  assert.match(r, /^✅ Tudo passou/);
-  assert.doesNotMatch(r, /Testes da nuvem/);
+test('nome de cenário com barra, aspas, $ ou crase vai escapado no comando de reproduzir', () => {
+  const b = corpoBug({ falha: { ...falha, nome: 'Texto "a\\b" $x `y`' }, branch: 'dev', sha: 'a', runUrl: 'u' });
+  assert.ok(b.includes('npx playwright test -g "Texto \\"a\\\\b\\" \\$x \\`y\\`"'), b.split('\n').find(l => l.includes('-g')));
 });

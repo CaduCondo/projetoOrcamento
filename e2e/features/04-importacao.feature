@@ -1,8 +1,10 @@
 # language: pt
+@importacao
 Funcionalidade: Importar extrato e fatura
   Para não digitar tudo à mão
   Eu importo o arquivo do banco e confiro o que entrou
 
+  @smoke @principal
   Cenário: Importar o extrato da conta por arquivo OFX traz todas as movimentações, sem categoria
     Dado que tenho uma conta nova e vazia
     Quando importo o extrato OFX da conta com 3 movimentações

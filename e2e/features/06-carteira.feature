@@ -1,8 +1,10 @@
 # language: pt
+@carteira
 Funcionalidade: Carteira (dinheiro em papel)
   Para saber quanto dinheiro vivo eu tenho
   Eu anoto o que entra e o que sai da carteira
 
+  @principal
   Cenário: Anotar entrada e saída de dinheiro na carteira muda o saldo e o histórico
     Dado que tenho uma conta nova e vazia
     Quando anoto que entraram "300,00" na carteira com a descrição "Saque no caixa"

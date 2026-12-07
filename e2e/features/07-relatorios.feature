@@ -1,8 +1,10 @@
 # language: pt
+@relatorios
 Funcionalidade: Recorrentes e perguntas rápidas
   Para entender para onde meu dinheiro vai
   Eu vejo o que se repete todo mês e respostas em palavras
 
+  @principal
   Cenário: Uma assinatura que aparece em três meses é reconhecida como recorrente
     Dado que tenho uma conta nova e vazia
     Quando importo uma fatura OFX do cartão com a compra "NETFLIX" de "39,90" no dia 10 de "Agosto"

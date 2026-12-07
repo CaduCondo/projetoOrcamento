@@ -50,6 +50,7 @@ gh issue list --label wip   # ver o quadro por coluna
 ### 3. Testes: três camadas, todas obrigatórias
 | Camada | Comando | Para quê |
 |---|---|---|
+| **Rodada rápida** (smoke + sanity, roda primeiro no CI e barra o pacote) | `npm run e2e:smoke` | `@smoke` = o que não pode quebrar; `@principal` = caminho principal de cada tela mexida (`tools/ci/smoke.js`). Máx. 5 min. Ver `docs/TESTES.md` |
 | Lógica (Node + jsdom) | `npm test` (hoje ~167) | regras de dinheiro, categorias, importação; toda regra nova ganha teste em `tests/` |
 | Regras do banco | `npm run test:rules` | emulador do Firebase |
 | Ponta a ponta (Chrome de verdade) | `python build.py --env local --out dist/e2e/index.html`, depois `npm run e2e` e `npm run e2e:ver` | cenários em **português (Gherkin)** em `e2e/features`, passos em `e2e/steps` |
@@ -103,7 +104,9 @@ CI (`.github/workflows/ci-deploy.yml`): jobs `testes` + `e2e` → só então `pu
 - O servidor local do E2E (`python -m http.server 4173 --directory dist/e2e`) precisa estar de pé para `tools/planilha/verificar-no-app.js`.
 - `verificar-mutacoes.py` **altera arquivos de `src/` temporariamente**: não editar o código enquanto ele roda, e conferir `git status` depois.
 
-- **CI avisa sozinho** (`tools/ci/relatar.js`): bug automático por cenário reprovado (fecha sozinho), resultado na issue "📬 Resultados do CI" (vira e-mail) e relatório em `/relatorio/<branch>/`. Não abrir issue de bug à mão para falha de CI: ela já existe (`ci-automatico`). Detalhes em `docs/PEDIDOS-E-DECISOES.md` §5.26.
+- **Feature/tela nova:** marca de área no `.feature` + um cenário `@principal` (+ `@smoke` só se não pode quebrar nunca); arquivo novo em `src/js/` entra no `MAPA` de `tools/ci/smoke.js` (`tests/ci-smoke.test.js` cobra).
+- **E-mail do CI:** um por execução de DEV/PROD (`tools/ci/email.js` + `enviar-email.py`), histórico das últimas 5 na branch `ci-historico`. Não criar outro aviso, comentário automático ou job que abra issue: cada um vira e-mail para o dono (ele já foi bombardeado). Detalhes em `docs/TESTES.md`.
+- **CI avisa sozinho** (`tools/ci/relatar.js`): bug automático por cenário reprovado (fecha sozinho), resultado por e-mail (ou na issue "📬 Resultados do CI" enquanto o e-mail não está configurado) e relatório em `/relatorio/<branch>/`. Não abrir issue de bug à mão para falha de CI: ela já existe (`ci-automatico`). Detalhes em `docs/PEDIDOS-E-DECISOES.md` §5.26.
 - Publicação: o `deploy-pages` às vezes não enxerga o pacote recém-enviado ("No artifacts named github-pages"); o workflow já espera e tenta de novo. Se aparecer de novo, ler o log antes de rodar de novo.
 - Neste ambiente (sessão na nuvem) o `gh` só fala REST: `gh issue list/view` (GraphQL) é bloqueado; usar `gh api repos/...` ou as ferramentas do GitHub. Para rodar o E2E aqui sem baixar navegador: apontar `PLAYWRIGHT_BROWSERS_PATH` para uma pasta com links para o Chromium já instalado.
 - E2E da nuvem: `firestore-debug.log` é gerado pelos emuladores (está no `.gitignore`, não commitar). Mutações da nuvem têm o prefixo `nuvem:` no script e sobem o emulador sozinhas (`python e2e/verificar-mutacoes.py "nuvem:"`).
@@ -112,5 +115,6 @@ CI (`.github/workflows/ci-deploy.yml`): jobs `testes` + `e2e` → só então `pu
 ## Pendências combinadas
 - Subcategorias: **adiadas** pelo dono ("não faz sentido por enquanto"; o nome padronizado já é digitado no lançamento).
 - Mudou `tools/pluggy-worker/worker.js`? O Cloudflare só usa o código novo depois que o dono cola (`docs/BANCO-DIRETO.md`, "Atualizar o porteiro"): avisar e ensinar. Carga do porteiro: `npm run carga:porteiro`.
+- E-mail do CI: o dono cria os segredos `EMAIL_REMETENTE` e `EMAIL_SENHA_APP` (`docs/TESTES.md` §5).
 - Segurança (tarefas do dono, ver `docs/SEGURANCA.md`): publicar `firestore.rules` no Firebase de teste e de produção (a regra nova da foto, §5.31), girar o segredo Pluggy vazado, restringir a chave de API.
 - Ligar o quadro de colunas do GitHub Projects (precisa do `gh auth refresh -s project`).

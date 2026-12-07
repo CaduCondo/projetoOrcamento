@@ -409,3 +409,14 @@ Sem mudar comportamento. A lista de cliques era uma cadeia de 20 "senão se" com
 - Testes: lógica (`tests/feedback.test.js`), fluxo da nuvem simulada com falha e leitura pelo administrador (`tests/smoke-admin.test.js`), E2E em português (`e2e/features/14-feedback.feature`, computador e celular), E2E da nuvem com as regras reais (`e2e/nuvem/features/05-feedback.feature`: envia, não lê de volta, o administrador lê) e 10 defeitos plantados em `verificar-mutacoes.py` (8 na tela, 2 nas regras), todos pegos.
 - **Tarefa do dono:** publicar o `firestore.rules` novo no Firebase de teste e de produção (PASSO-A-PASSO §2). Sem isso, o envio na nuvem mostra "Não consegui enviar" (e o texto não se perde).
 
+
+### 5.49 Testes em duas rodadas (smoke/sanity primeiro) e um e-mail por execução (issue #101)
+Pedido do dono: uma rodada rápida (máx. 5 min) que garante o mais importante e barra o pacote; a completa depois; testes em produção sem dado real; e-mail de DEV e PROD com gráficos, histórico das últimas 5, falhas com links e commits; **sem enxurrada de e-mails**. Detalhes em `docs/TESTES.md`.
+- **Rodada rápida** = smoke (`@smoke`, 7 cenários que não podem quebrar) + sanity (`@principal` das telas que o pacote mexeu, escolhidas por `tools/ci/smoke.js`). `globalTimeout` de 5 min. Leva ~20–30 s.
+- **Decisão (dúvida do dono):** smoke falhou → a completa **não** roda (fail-fast; o smoke é o critério de entrada dos testes planejados, ISTQB "build verification test"). Evita falhas em cascata e e-mails extras.
+- **Produção:** a conferência no ar (já existia) entra no relatório; conta `teste-auto+...@example.com` criada e apagada pela própria sessão.
+- **Aviso único:** o job "Avisar" espera tudo (inclusive a conferência no ar) e roda só em push de `dev`/`main`, nunca em PR nem em execução cancelada; `concurrency` cancela a execução velha da mesma branch (menos na `main`). Bugs: no máximo 10 issues por execução; nada de comentário ao marcar `done` ou ao promover para produção. A conferência no ar não abre mais issue própria.
+- **E-mail próprio** (Gmail, senha de app, `tools/ci/enviar-email.py`, sem biblioteca de fora): assunto `✅/❌ Projeto Gerenciamento Orçamento - DEV/PROD - PASSOU/FALHOU`; HTML só com tabelas (Gmail). Sem os segredos, cai no comentário da issue 📬 (um por execução).
+- **Histórico** na branch `ci-historico` (`dev.json`, `prod.json`, últimas 5) + fotos das falhas (aparecem dentro da issue).
+- Testes: `tests/ci-smoke.test.js`, `tests/ci-email.test.js`, `tests/ci-relatar.test.js`, `tests/ci-garantias.test.js`; 12 mutações manuais, todas reprovaram.
+- **Tarefa do dono:** criar os segredos `EMAIL_REMETENTE` e `EMAIL_SENHA_APP` (`docs/TESTES.md` §5).

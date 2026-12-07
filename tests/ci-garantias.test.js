@@ -24,3 +24,32 @@ test('a limpeza da conta de teste só apaga e-mail de teste da própria sessão 
   assert.match(spec, /u\.uid !== id/);
   assert.doesNotMatch(spec, /collection\('profiles'\)\.get\(|collection\('users'\)\.get\(/, 'nunca listar contas para apagar');
 });
+
+/* ---- rodada rápida (smoke + sanity) e aviso único (pedido do dono em 07/12/2026) ---- */
+const job = nome => { const i = ci.indexOf(`\n  ${nome}:\n`); assert.ok(i >= 0, `job ${nome}`); const j = ci.slice(i + 1).search(/\n  [a-z0-9-]+:\n/); return j < 0 ? ci.slice(i) : ci.slice(i, i + 1 + j); };
+
+test('a rodada rápida vem primeiro e barra tudo: a completa só roda depois dela (fail-fast)', () => {
+  for (const nome of ['testes', 'e2e', 'e2e-nuvem']) assert.match(job(nome), /needs: \[smoke\]/, nome);
+  const smoke = job('smoke');
+  assert.doesNotMatch(smoke, /needs:/, 'a rodada rápida não espera ninguém');
+  assert.match(smoke, /node tools\/ci\/smoke\.js rodar/);
+  assert.match(smoke, /fetch-depth: 0/, 'precisa do histórico para saber o que o pacote mexeu (sanity)');
+  assert.doesNotMatch(smoke, /continue-on-error/, 'falha na rodada rápida não pode ser ignorada');
+});
+
+test('um aviso só por execução: só DEV e PROD, nunca em PR nem em execução cancelada', () => {
+  const avisar = job('avisar');
+  assert.match(avisar, /if: \$\{\{ !cancelled\(\) && github\.event_name != 'pull_request' && \(github\.ref_name == 'main' \|\| github\.ref_name == 'dev'\) \}\}/);
+  assert.match(avisar, /needs: \[smoke, testes, e2e, e2e-nuvem, publicar, conferir-no-ar\]/, 'espera tudo, inclusive a conferência no ar, para avisar uma vez só');
+  assert.match(ci, /concurrency:\n  group: ci-\$\{\{ github\.ref \}\}\n  cancel-in-progress: \$\{\{ github\.ref != 'refs\/heads\/main' \}\}/);
+  assert.equal((ci.match(/gh api "repos\/\$\{\{ github\.repository \}\}\/issues" -f title/g) || []).length, 0, 'nenhum outro job abre issue por conta própria');
+  assert.equal((ci.match(/enviar-email\.py/g) || []).length, 1, 'o e-mail sai de um lugar só');
+});
+
+test('o histórico (últimas 5) e as fotos das falhas vão para a branch ci-historico, nunca para main/dev', () => {
+  const avisar = job('avisar');
+  assert.match(avisar, /contents: write/);
+  assert.match(avisar, /git push origin HEAD:ci-historico/);
+  assert.doesNotMatch(avisar, /push origin (HEAD:)?(main|dev)\b/);
+  assert.match(avisar, /EMAIL_SENHA_APP: \$\{\{ secrets\.EMAIL_SENHA_APP \}\}/, 'a senha do e-mail vem dos segredos do GitHub, nunca do repositório');
+});

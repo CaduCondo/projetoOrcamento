@@ -1,8 +1,10 @@
 # language: pt
+@lancamentos
 Funcionalidade: Lançamentos e automações
   Para achar, organizar e categorizar cada movimentação
   Eu uso a lista de lançamentos, as automações e as tags
 
+  @principal
   Cenário: Criar um lançamento à mão numa categoria e achá-lo pela busca
     Dado que tenho uma conta nova e vazia
     Quando crio o lançamento "Padaria" de "12,50" no dia 20 na categoria "Mercado"
