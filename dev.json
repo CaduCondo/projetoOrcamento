@@ -336,5 +336,19 @@
    "publicado|a página abre, mostra o login, usa o Firebase certo e não gera erro": 712,
    "publicado|ciclo real: conta de teste cria, lança, recarrega e é totalmente apagada": 13366
   }
+ },
+ {
+  "run": "48084706762",
+  "numero": 201,
+  "sha": "e801cb3eed65272a117e098858fd91148d947c05",
+  "data": "2026-12-08T14:53:28.977Z",
+  "passou": false,
+  "total": 615,
+  "etapas": {
+   "smoke": 615
+  },
+  "aprovados": 0,
+  "cenarios": 0,
+  "tempos": {}
  }
 ]
