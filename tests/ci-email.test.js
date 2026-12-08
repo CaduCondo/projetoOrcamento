@@ -158,3 +158,11 @@ test('o e-mail mostra só as 3 últimas rodadas (o histórico guarda 5), e difer
   const c = e.comparar([{ run: '2', total: 10, tempos: { 'e2e|R': 300 } }, atual], atual);
   assert.deepEqual([c.ficaramLentos.length, c.ficaramRapidos.length], [0, 0], '+300 ms (+100%) num cenário rápido é barulho, não "ficou lento"');
 });
+
+test('rodada rápida cancelada (tempo esgotado antes dos testes) diz que é problema da máquina, não do app, e continua FALHOU', () => {
+  const s = e.situacao({ smoke: 'cancelled', testes: 'skipped', e2e: 'skipped', nuvem: 'skipped', publicar: 'skipped', conferir: 'skipped' });
+  assert.equal(s.passou, false, 'nunca vira PASSOU sem teste rodado');
+  assert.match(s.motivo, /^Os testes não chegaram a rodar/);
+  assert.match(s.motivo, /não é defeito do app/);
+  assert.match(s.motivo, /nada foi publicado/);
+});
