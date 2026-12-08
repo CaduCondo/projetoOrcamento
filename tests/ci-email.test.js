@@ -166,3 +166,14 @@ test('rodada rápida cancelada (tempo esgotado antes dos testes) diz que é prob
   assert.match(s.motivo, /não é defeito do app/);
   assert.match(s.motivo, /nada foi publicado/);
 });
+
+test('qualquer etapa cancelada (máquina travou) diz qual foi e que não é defeito do app, e continua FALHOU', () => {
+  const s = e.situacao({ smoke: 'success', testes: 'success', e2e: 'success', nuvem: 'success', publicar: 'success', conferir: 'cancelled' });
+  assert.equal(s.passou, false);
+  assert.match(s.motivo, /^A máquina do GitHub passou do tempo em: Conferência no ar/);
+  assert.match(s.motivo, /não é defeito do app/);
+  assert.match(s.motivo, /site já foi publicado/, 'publicação deu certo: dizer isso');
+  const r = e.situacao({ smoke: 'success', testes: 'success', e2e: 'cancelled', nuvem: 'success', publicar: 'skipped', conferir: 'skipped' });
+  assert.match(r.motivo, /Ponta a ponta completo/);
+  assert.match(r.motivo, /nada foi publicado/);
+});

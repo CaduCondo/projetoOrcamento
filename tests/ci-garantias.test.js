@@ -56,3 +56,13 @@ test('o histórico (últimas 5) e as fotos das falhas vão para a branch ci-hist
   assert.match(avisar, /RESEND_API_KEY: \$\{\{ secrets\.RESEND_API_KEY \}\}/, 'a chave do e-mail vem dos segredos do GitHub, nunca do repositório');
   assert.match(avisar, /EMAIL_PARA: \$\{\{ secrets\.EMAIL_PARA \}\}/, 'o e-mail do dono não fica no repositório público');
 });
+
+test('todo job que abre o Chrome prepara a máquina pelo script com limite de tempo (apt lento não derruba a rodada)', () => {
+  const wf = fs.readFileSync(path.join(__dirname, '..', '.github', 'workflows', 'ci-deploy.yml'), 'utf8');
+  assert.equal((wf.match(/bash tools\/ci\/instalar-chrome\.sh/g) || []).length, 4, 'smoke, e2e, nuvem e conferir no ar');
+  assert.doesNotMatch(wf, /npx playwright install/, 'nada de instalar direto no workflow, sem limite de tempo');
+  const sh = fs.readFileSync(path.join(__dirname, '..', 'tools', 'ci', 'instalar-chrome.sh'), 'utf8');
+  assert.match(sh, /^set -euo pipefail$/m, 'baixar o navegador continua obrigatório');
+  assert.match(sh, /^npx playwright install chromium$/m);
+  assert.match(sh, /timeout 240 npx playwright install-deps chromium/);
+});
