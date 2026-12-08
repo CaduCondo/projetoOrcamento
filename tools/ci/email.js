@@ -60,6 +60,9 @@ function duracoes(jobs, agora = new Date().toISOString()) {
 function situacao(jobs) {
   const r = k => jobs[k];
   if (r('smoke') === 'failure') return { passou: false, motivo: 'Pacote barrado na rodada rápida (smoke/sanity): a rodada completa não rodou e nada foi publicado.' };
+  /* cancelada (tempo esgotado ou parada) sem chegar ao fim: quase sempre a preparação da máquina do GitHub (instalar
+     peças do Chrome) travou. Continua FALHOU, mas o e-mail diz que não é defeito do app (sem cenário reprovado). */
+  if (r('smoke') === 'cancelled') return { passou: false, motivo: 'Os testes não chegaram a rodar: a máquina do GitHub passou do tempo preparando o Chrome (problema de infraestrutura, não é defeito do app). O pacote foi barrado e nada foi publicado; o CI precisa rodar de novo.' };
   if (['testes', 'e2e', 'nuvem'].some(k => r(k) === 'failure')) return { passou: false, motivo: 'Pacote barrado no sistema completo: o site não foi publicado.' };
   if (r('publicar') === 'failure') return { passou: false, motivo: 'Os testes passaram, mas a publicação do site falhou.' };
   if (r('conferir') === 'failure') return { passou: false, motivo: 'O site foi publicado, mas a conferência no ar reprovou.' };

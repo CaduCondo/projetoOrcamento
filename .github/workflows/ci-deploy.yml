@@ -27,7 +27,7 @@ jobs:
   smoke:
     name: Rodada rápida (smoke + sanity)
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15                        # folga para a máquina; os testes continuam limitados a 5 min (passo abaixo)
     outputs:
       artefato-url: ${{ steps.relatorio.outputs.artifact-url }}
     steps:
@@ -50,12 +50,16 @@ jobs:
         with:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ steps.pw.outputs.versao }}
+      # O espelho do Ubuntu às vezes fica lento (em 08/12 levou 9+ min e derrubou a rodada): cada tentativa tem
+      # 4 minutos e há uma segunda tentativa. Isso é preparar a máquina, não teste: não esconde nenhum resultado.
       - name: Instalar o Chrome do Playwright
         if: steps.cache-navegador.outputs.cache-hit != 'true'
-        run: npx playwright install --with-deps chromium
+        timeout-minutes: 9
+        run: timeout 240 npx playwright install --with-deps chromium || { echo "::warning::instalação lenta, tentando de novo"; timeout 240 npx playwright install --with-deps chromium; }
       - name: Instalar só as bibliotecas do sistema (navegador já em cache)
         if: steps.cache-navegador.outputs.cache-hit == 'true'
-        run: npx playwright install-deps chromium
+        timeout-minutes: 9
+        run: timeout 240 npx playwright install-deps chromium || { echo "::warning::instalação lenta, tentando de novo"; timeout 240 npx playwright install-deps chromium; }
       - name: 1ª rodada Smoke (o que não pode quebrar) + 2ª rodada Sanity (o principal de cada tela mexida), no máximo 5 minutos
         timeout-minutes: 6
         env:
