@@ -63,6 +63,12 @@ function situacao(jobs) {
   /* cancelada (tempo esgotado ou parada) sem chegar ao fim: quase sempre a preparação da máquina do GitHub (instalar
      peças do Chrome) travou. Continua FALHOU, mas o e-mail diz que não é defeito do app (sem cenário reprovado). */
   if (r('smoke') === 'cancelled') return { passou: false, motivo: 'Os testes não chegaram a rodar: a máquina do GitHub passou do tempo preparando o Chrome (problema de infraestrutura, não é defeito do app). O pacote foi barrado e nada foi publicado; o CI precisa rodar de novo.' };
+  const canceladas = ['testes', 'e2e', 'nuvem', 'publicar', 'conferir'].filter(k => r(k) === 'cancelled');
+  if (canceladas.length && !['testes', 'e2e', 'nuvem', 'publicar', 'conferir'].some(k => r(k) === 'failure')) {
+    const nomes = canceladas.map(k => ETAPAS.find(e => e.chave === k).rotulo).join(', ');
+    const site = r('publicar') === 'success' ? 'O site já foi publicado com os testes aprovados; só a conferência não terminou.' : 'O pacote foi barrado e nada foi publicado.';
+    return { passou: false, motivo: `A máquina do GitHub passou do tempo em: ${nomes} (problema de infraestrutura, não é defeito do app). ${site} O CI precisa rodar de novo.` };
+  }
   if (['testes', 'e2e', 'nuvem'].some(k => r(k) === 'failure')) return { passou: false, motivo: 'Pacote barrado no sistema completo: o site não foi publicado.' };
   if (r('publicar') === 'failure') return { passou: false, motivo: 'Os testes passaram, mas a publicação do site falhou.' };
   if (r('conferir') === 'failure') return { passou: false, motivo: 'O site foi publicado, mas a conferência no ar reprovou.' };

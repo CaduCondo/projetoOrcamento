@@ -50,16 +50,9 @@ jobs:
         with:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ steps.pw.outputs.versao }}
-      # O espelho do Ubuntu às vezes fica lento (em 08/12 levou 9+ min e derrubou a rodada): cada tentativa tem
-      # 4 minutos e há uma segunda tentativa. Isso é preparar a máquina, não teste: não esconde nenhum resultado.
-      - name: Instalar o Chrome do Playwright
-        if: steps.cache-navegador.outputs.cache-hit != 'true'
-        timeout-minutes: 9
-        run: timeout 240 npx playwright install --with-deps chromium || { echo "::warning::instalação lenta, tentando de novo"; timeout 240 npx playwright install --with-deps chromium; }
-      - name: Instalar só as bibliotecas do sistema (navegador já em cache)
-        if: steps.cache-navegador.outputs.cache-hit == 'true'
-        timeout-minutes: 9
-        run: timeout 240 npx playwright install-deps chromium || { echo "::warning::instalação lenta, tentando de novo"; timeout 240 npx playwright install-deps chromium; }
+      - name: Preparar o Chrome (navegador do cache; bibliotecas do sistema com no máximo 4 min)
+        timeout-minutes: 8
+        run: bash tools/ci/instalar-chrome.sh
       - name: 1ª rodada Smoke (o que não pode quebrar) + 2ª rodada Sanity (o principal de cada tela mexida), no máximo 5 minutos
         timeout-minutes: 6
         env:
@@ -132,12 +125,9 @@ jobs:
         with:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ steps.pw.outputs.versao }}
-      - name: Instalar o Chrome do Playwright
-        if: steps.cache-navegador.outputs.cache-hit != 'true'
-        run: npx playwright install --with-deps chromium
-      - name: Instalar só as bibliotecas do sistema (navegador já em cache)
-        if: steps.cache-navegador.outputs.cache-hit == 'true'
-        run: npx playwright install-deps chromium
+      - name: Preparar o Chrome (navegador do cache; bibliotecas do sistema com no máximo 4 min)
+        timeout-minutes: 8
+        run: bash tools/ci/instalar-chrome.sh
       - name: Rodar os cenários (app montado, aberto num Chrome de verdade)
         run: npm run e2e
       - name: Conferir que nenhum cenário foi pulado ou esquecido
@@ -184,12 +174,9 @@ jobs:
         with:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ steps.pw.outputs.versao }}
-      - name: Instalar o Chrome do Playwright
-        if: steps.cache-navegador.outputs.cache-hit != 'true'
-        run: npx playwright install --with-deps chromium
-      - name: Instalar só as bibliotecas do sistema (navegador já em cache)
-        if: steps.cache-navegador.outputs.cache-hit == 'true'
-        run: npx playwright install-deps chromium
+      - name: Preparar o Chrome (navegador do cache; bibliotecas do sistema com no máximo 4 min)
+        timeout-minutes: 8
+        run: bash tools/ci/instalar-chrome.sh
       - name: Rodar os cenários da nuvem (app de verdade no Chrome, emuladores de login e banco, regras reais)
         run: npm run e2e:nuvem:emu
       - name: Conferir que nenhum cenário da nuvem foi pulado ou esquecido
@@ -318,7 +305,9 @@ jobs:
         with:
           node-version: 22
       - run: npm ci
-      - run: npx playwright install --with-deps chromium
+      - name: Preparar o Chrome (navegador do cache; bibliotecas do sistema com no máximo 4 min)
+        timeout-minutes: 8
+        run: bash tools/ci/instalar-chrome.sh
       - name: Conferir o site no ar (carimbo do commit testado, página, ciclo real com limpeza da conta de teste)
         run: npm run e2e:publicado
       - uses: actions/upload-artifact@v4
