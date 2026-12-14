@@ -1,8 +1,10 @@
 # language: pt
+@ano
 Funcionalidade: Categorias pela tela Ano
   Para arrumar a planilha olhando o ano inteiro
   Eu toco no nome de uma categoria da tela Ano e vejo tudo o que posso fazer com ela
 
+  @principal
   Cenário: O nome da categoria na tela Ano parece tocável e abre a janela com todas as opções
     Dado que tenho uma conta nova e vazia
     Então o nome da categoria "Lazer" na tela Ano parece tocável

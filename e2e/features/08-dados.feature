@@ -1,8 +1,10 @@
 # language: pt
+@dados
 Funcionalidade: Meus dados
   Para não perder o que lancei
   Eu baixo um backup, posso zerar a conta de teste e carregar o backup de volta
 
+  @smoke @principal
   Cenário: O backup baixado traz o que lancei e pode ser carregado de volta depois de zerar
     Dado que tenho uma conta nova e vazia
     E que lancei "Aluguel" de "1.000,00" na categoria "Moradia" no mês de "Outubro"

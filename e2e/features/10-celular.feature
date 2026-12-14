@@ -1,8 +1,10 @@
 # language: pt
+@celular
 Funcionalidade: Uso no celular
   Para usar o app inteiro no celular sem arrastar a tela para o lado
   Todas as telas cabem na largura de um celular e os botões são fáceis de tocar
 
+  @principal
   Esquema do Cenário: A tela <aba> cabe na largura de um celular
     Dado que tenho uma conta nova e vazia
     Quando abro o app com a largura de um celular
