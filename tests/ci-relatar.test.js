@@ -132,3 +132,9 @@ test('sem falso positivo no e-mail: cenário pulado, instável ou que não rodou
   const ok = Object.fromEntries(lerCenarios(resultado, 'e2e').map(c => [c.nome, c.ok]));
   assert.deepEqual(ok, { 'Rodou e passou': true, 'Pulado': false, 'Instável': false, 'Sem resultado': false });
 });
+
+test('o CI não fecha issue nem comenta (fechar issue manda e-mail do github-actions[bot]: pedido do dono em 14/12/2026)', () => {
+  const fonte = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'tools', 'ci', 'relatar.js'), 'utf8');
+  assert.doesNotMatch(fonte, /'issue', 'close'|'issue', 'reopen'|state=closed|-f state=/, 'fechar/reabrir issue dispara e-mail do GitHub');
+  assert.match(fonte, /'--add-label', 'em-producao'/, 'em produção continua marcado (etiqueta não manda e-mail)');
+});

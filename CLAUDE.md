@@ -23,7 +23,7 @@ Antes de escrever código, **registrar** o pedido: https://github.com/CaduCondo/
 | Grupo de tarefas | `epic` (lista `- [ ] #N`) |
 | Área | `categorias`, `mobile`, `perfil`, `armazenamento`, `admin`, `privacidade`, `qualidade`, `documentation` |
 | Prioridade | `P0` urgente (para tudo) · `P1` alta · `P2` média · `P3` baixa |
-| **Coluna do quadro** | `backlog` → `todo` → `wip` → `wtt` → `done` → `em-producao` (ver abaixo; a issue fecha em `em-producao`) |
+| **Coluna do quadro** | `backlog` → `todo` → `wip` → `wtt` → `done` → `em-producao` (ver abaixo; `em-producao` = no ar, a issue **não** é fechada pelo CI) |
 
 Comandos (o `gh` já está logado como CaduCondo):
 ```bash
@@ -31,21 +31,21 @@ gh issue create --title "..." --label enhancement --label backlog --label P2 --b
 gh issue edit N --remove-label todo --add-label wip           # ao começar (escrever o teste primeiro)
 gh issue edit N --remove-label wip --add-label wtt            # código pronto: completar os testes
 gh issue edit N --remove-label wtt --add-label done           # CI do dev verde e conferido em /dev/ (a issue continua ABERTA)
-                                                              # em-producao + fechar: o CI faz SOZINHO quando a main é publicada
+                                                              # em-producao: o CI marca SOZINHO quando a main é publicada (sem fechar: fechar manda e-mail)
 gh issue list --label wip   # ver o quadro por coluna
 ```
 - Escrever o pedido **com as palavras do Cadu** e uma lista "Pronto quando" (critérios de aceite). Modelos em `.github/ISSUE_TEMPLATE/`.
 - Mencionar `#N` nas mensagens de commit.
 - Bug achado pelos testes ou pelo dono: abrir a issue **antes** de corrigir.
 - **Quadro de colunas (GitHub Projects):** ainda não ligado. Exige uma vez o Cadu rodar `gh auth refresh -s project -h github.com` (abre o navegador). Até lá, as etiquetas `backlog/wip/done` fazem o papel das colunas.
-- **Estados** (detalhes e definições de "pronto" em `docs/ENGENHARIA.md` §5): `backlog` ideia · `todo` pronta (tem **cenários BDD**, critérios, testes planejados, riscos de segurança vistos) · `wip` escrevendo código (TDD: teste primeiro) · `wtt` *Working on The Tests* (completar lógica, E2E, mutação, regressão, segurança) · `done` verde no `dev` e conferido · `em-producao` no ar (o CI marca e fecha).
+- **Estados** (detalhes e definições de "pronto" em `docs/ENGENHARIA.md` §5): `backlog` ideia · `todo` pronta (tem **cenários BDD**, critérios, testes planejados, riscos de segurança vistos) · `wip` escrevendo código (TDD: teste primeiro) · `wtt` *Working on The Tests* (completar lógica, E2E, mutação, regressão, segurança) · `done` verde no `dev` e conferido · `em-producao` no ar (o CI marca; não fecha, porque fechar issue manda e-mail do github-actions[bot] ao dono, #109).
 - Issue nova segue `.github/ISSUE_TEMPLATE/`: **cenário BDD, resultado esperado e obtido, evidência, teste de regressão que vai nascer**, regras de negócio (RN-xx) envolvidas.
 - Bug achado pelo CI **já vira issue sozinho** (`ci-automatico`): não abrir outra; corrigir, criar/reforçar o teste de regressão e provar por mutação.
 - Manter o quadro limpo: conferir se há issues antigas marcadas `wip` que já foram entregues.
 
 ### 2. Desenvolver sempre na branch `dev`
 - Nunca commitar direto na `main`. Branch: `dev`. Mensagens de commit em português, curtas, dizendo o que mudou para o usuário.
-- Fluxo de uma tarefa: issue (`todo`) → `wip` (**teste primeiro**, TDD) → `wtt` → push em `dev` → CI → conferir em `/dev/` → `done` → PR → merge com checks verdes → produção → `em-producao` (o CI fecha).
+- Fluxo de uma tarefa: issue (`todo`) → `wip` (**teste primeiro**, TDD) → `wtt` → push em `dev` → CI → conferir em `/dev/` → `done` → PR → merge com checks verdes → produção → `em-producao` (o CI marca).
 
 ### 3. Testes: três camadas, todas obrigatórias
 | Camada | Comando | Para quê |
@@ -106,7 +106,7 @@ CI (`.github/workflows/ci-deploy.yml`): jobs `testes` + `e2e` → só então `pu
 
 - **Feature/tela nova:** marca de área no `.feature` + um cenário `@principal` (+ `@smoke` só se não pode quebrar nunca); arquivo novo em `src/js/` entra no `MAPA` de `tools/ci/smoke.js` (`tests/ci-smoke.test.js` cobra).
 - **E-mail do CI:** um por execução de DEV/PROD (`tools/ci/email.js` + `enviar-email.js`, pelo Resend, layout igual ao do CI do D'Uvo), histórico das últimas 5 na branch `ci-historico`. Não criar outro aviso, comentário automático ou job que abra issue: cada um vira e-mail para o dono (ele já foi bombardeado). Detalhes em `docs/TESTES.md`.
-- **CI avisa sozinho** (`tools/ci/relatar.js`): bug automático por cenário reprovado (fecha sozinho), resultado por e-mail (ou na issue "📬 Resultados do CI" enquanto o e-mail não está configurado) e relatório em `/relatorio/<branch>/`. Não abrir issue de bug à mão para falha de CI: ela já existe (`ci-automatico`). Detalhes em `docs/PEDIDOS-E-DECISOES.md` §5.26.
+- **CI avisa sozinho** (`tools/ci/relatar.js`): bug automático por cenário reprovado (vira `done` sozinho), resultado por e-mail (ou na issue "📬 Resultados do CI" enquanto o e-mail não está configurado) e relatório em `/relatorio/<branch>/`. Não abrir issue de bug à mão para falha de CI: ela já existe (`ci-automatico`). Detalhes em `docs/PEDIDOS-E-DECISOES.md` §5.26.
 - Publicação: o `deploy-pages` às vezes não enxerga o pacote recém-enviado ("No artifacts named github-pages"); o workflow já espera e tenta de novo. Se aparecer de novo, ler o log antes de rodar de novo.
 - Neste ambiente (sessão na nuvem) o `gh` só fala REST: `gh issue list/view` (GraphQL) é bloqueado; usar `gh api repos/...` ou as ferramentas do GitHub. Para rodar o E2E aqui sem baixar navegador: apontar `PLAYWRIGHT_BROWSERS_PATH` para uma pasta com links para o Chromium já instalado.
 - E2E da nuvem: `firestore-debug.log` é gerado pelos emuladores (está no `.gitignore`, não commitar). Mutações da nuvem têm o prefixo `nuvem:` no script e sobem o emulador sozinhas (`python e2e/verificar-mutacoes.py "nuvem:"`).
