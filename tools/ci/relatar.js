@@ -101,7 +101,7 @@ function criarPodeFechar({ jobs, cenarios, amb }) {
 }
 
 /* Quadro: backlog → todo → wip → wtt → done → em-producao.
-   `done` = testes verdes no dev; quando a main é publicada, tudo que está `done` (e aberto) vira `em-producao` e fecha. */
+   `done` = testes verdes no dev; quando a main é publicada, tudo que está `done` (e aberto) vira `em-producao` (sem fechar: fechar manda e-mail). */
 function issuesParaProducao(abertas) {
   return abertas.filter(i => !i.pull_request && (i.labels || []).some(l => (l.name || l) === 'done') && !(i.labels || []).some(l => ['epic'].includes(l.name || l))).map(i => i.number);
 }
@@ -235,17 +235,27 @@ async function principal() {
   for (const n of fechar) gh(['issue', 'edit', String(n), '--repo', repo, '--remove-label', 'backlog', '--remove-label', 'todo', '--remove-label', 'wip', '--remove-label', 'wtt', '--add-label', 'done']);
 
   let promovidas = [];
+  /* só troca a etiqueta: FECHAR a issue faz o GitHub mandar e-mail do github-actions[bot] ("Re: [...] título"), e o dono
+     quer UM e-mail por execução (pedido de 14/12/2026). As que foram ao ar já aparecem no e-mail do CI. */
   if (branch === 'main' && jobs.publicar === 'success') {
     promovidas = issuesParaProducao(ghJson(['api', `repos/${repo}/issues?labels=done&state=open&per_page=100`], []));
-    for (const n of promovidas) {
-      gh(['issue', 'edit', String(n), '--repo', repo, '--remove-label', 'done', '--add-label', 'em-producao']);
-      gh(['issue', 'close', String(n), '--repo', repo, '--reason', 'completed']);
-    }
+    for (const n of promovidas) gh(['issue', 'edit', String(n), '--repo', repo, '--remove-label', 'done', '--add-label', 'em-producao']);
   }
 
   /* histórico (últimas 5) + o que está subindo */
   const arqHist = path.join(hist, `${amb.toLowerCase()}.json`);
-  const historicoAntes = lerJson(arqHist, []);
+  let historicoAntes = lerJson(arqHist, []);
+  const faltam = email.faltamNoHistorico(historicoAntes, runId);
+  if (faltam > 0) {
+    /* histórico com menos de 5: completa com as execuções anteriores do GitHub (mesmo workflow e branch) */
+    const wf = ghJson(['api', `repos/${repo}/actions/runs/${runId}`, '--jq', '{id: .workflow_id}'], {}).id;
+    const execs = wf ? ghJson(['api', `repos/${repo}/actions/workflows/${wf}/runs?branch=${branch}&event=push&status=completed&per_page=30`, '--jq', '.workflow_runs'], []) : [];
+    const recuperadas = email.execucoesParaRecuperar(execs, historicoAntes, env.RUN_NUMBER, faltam)
+      .map(r => email.entradaRecuperada(r, ghJson(['api', `repos/${repo}/actions/runs/${r.id}/jobs?per_page=100`, '--jq', '.jobs'], [])))
+      .filter(h => h.total != null);
+    if (recuperadas.length) console.log(`histórico de ${amb} incompleto: ${recuperadas.length} rodada(s) anterior(es) recuperada(s) do GitHub`);
+    historicoAntes = [...recuperadas, ...historicoAntes];
+  }
   const listaJobs = env.JOBS_JSON ? lerJson(env.JOBS_JSON, []) : ghJson(['api', `repos/${repo}/actions/runs/${runId}/jobs?per_page=100`, '--jq', '.jobs'], []);
   const tempos = email.duracoes(listaJobs);
   const data = new Date().toISOString();
@@ -286,7 +296,6 @@ async function principal() {
     const fixa = ghJson(['api', `repos/${repo}/issues?state=all&labels=qualidade&per_page=100`], []).find(i => i.title === '📬 Resultados do CI');
     let numero = fixa && fixa.number;
     if (!numero) numero = gh(['issue', 'create', '--repo', repo, '--title', '📬 Resultados do CI', '--label', 'qualidade', '--body-file', '-'], 'Cada execução de DEV e PROD comenta aqui o resultado, enquanto o e-mail próprio do CI não está configurado. Não fechar.').trim().split('/').pop();
-    else if (fixa.state === 'closed') gh(['issue', 'reopen', String(numero), '--repo', repo]);
     gh(['issue', 'comment', String(numero), '--repo', repo, '--body-file', '-'], `${m.texto}\n\n@${repo.split('/')[0]}\n\n---\n_Gerado automaticamente pelo CI (tools/ci/relatar.js)._`);
   }
   if (ultima && env.EMAIL_CONFIGURADO === '1') await enviar(m);

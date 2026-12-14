@@ -95,6 +95,26 @@ function entradaHistorico({ run, numero, sha, data, passou, tempos, cenarios }) 
   return { run: String(run), numero: numero ? Number(numero) : null, sha, data, passou, total: tempos.total, etapas: tempos.etapas, aprovados: cenarios.filter(c => c.ok).length, cenarios: cenarios.length, tempos: porCenario };
 }
 
+/* Histórico incompleto (ex.: a PROD só começou a gravar na rodada #208): as rodadas que faltam para as 5 são recuperadas
+   das execuções anteriores do GitHub, mais velhas que a mais velha gravada. Delas só se sabe o tempo (cenários não
+   ficaram gravados), o que já basta para o "Tempo do CI vs. rodada anterior" e para o gráfico das últimas rodadas.
+   Pedido do dono em 14/12/2026: "as últimas 5 rodadas devem ser gravadas". */
+function faltamNoHistorico(historico, runAtual, max = MAX_HISTORICO) {
+  const anteriores = (Array.isArray(historico) ? historico : []).filter(h => h && h.run !== String(runAtual));
+  return Math.max(0, max - 1 - anteriores.length);
+}
+function execucoesParaRecuperar(execucoes, historico, numeroAtual, faltam) {
+  const gravadas = new Set((historico || []).map(h => String(h.run)));
+  const numeros = (historico || []).map(h => Number(h.numero)).filter(n => n > 0);
+  const limite = Math.min(Number(numeroAtual), ...numeros);
+  return (execucoes || []).filter(r => r.run_number < limite && !gravadas.has(String(r.id)) && ['success', 'failure'].includes(r.conclusion))
+    .sort((a, b) => b.run_number - a.run_number).slice(0, Math.max(0, faltam)).reverse();
+}
+function entradaRecuperada(run, jobs) {
+  const t = duracoes(jobs, run.updated_at);
+  return { run: String(run.id), numero: run.run_number || null, sha: run.head_sha, data: run.updated_at, passou: run.conclusion === 'success', total: t.total, etapas: t.etapas, aprovados: null, cenarios: null, tempos: {}, recuperada: true };
+}
+
 /* compara com a RODADA ANTERIOR (como o e-mail do D'Uvo): tempo do CI e cada cenário */
 function comparar(historico, atual) {
   const anterior = [...historico].filter(h => h.run !== atual.run).pop() || null;
@@ -133,8 +153,8 @@ const barra = (pct, cor, altura = 10) => `<div style="background:${cor};height:$
 const numero = (valor, rotulo, cor = COR.texto) => `<td align="center" valign="top" style="padding:4px 2px"><div style="font-size:22px;font-weight:700;color:${cor}">${valor}</div><div style="font-size:11px;color:${COR.texto2};margin-top:2px">${rotulo}</div></td>`;
 
 /* "▲ +2min 31s (+6%)" vermelho, "▼ -4.7s (-25%)" verde, "= igual"; emSeg: o valor vem em segundos (senão, em ms) */
-function difTexto(dif, emSeg = true) {
-  if (!dif) return `<span style="color:${COR.texto3}">sem rodada anterior</span>`;
+function difTexto(dif, emSeg = true, semDado = 'sem rodada anterior') {
+  if (!dif) return `<span style="color:${COR.texto3}">${semDado}</span>`;
   const seg = Math.abs(emSeg ? dif.seg : dif.seg / 1000);
   if (Math.abs(dif.pct) < 5 || seg < (emSeg ? 1 : 0.5)) return `<span style="color:${COR.texto2}">= igual</span>`;
   const val = seg < 10 && !emSeg ? `${seg.toFixed(1)}s` : fmtDur(seg);
@@ -142,9 +162,9 @@ function difTexto(dif, emSeg = true) {
 }
 const nomeCenario = k => k.split(/\|(.*)/s)[1] || k;
 
-function tabelaCenarios(lista, max) {
+function tabelaCenarios(lista, max, semDado) {
   const cab = `<tr><td style="font-size:11px;color:${COR.texto2};padding:0 0 6px 0">Cenário</td><td></td><td style="font-size:11px;color:${COR.texto2};padding:0 0 6px 8px">Hoje</td><td style="font-size:11px;color:${COR.texto2};padding:0 0 6px 8px">vs. rodada anterior</td></tr>`;
-  const linhas = lista.map(c => `<tr><td style="font-size:13px;color:${COR.texto};padding:5px 8px 5px 0">${esc(nomeCenario(c.chave))}</td><td width="26%" style="padding:5px 0">${barra((c.agora / max) * 100, COR.cenario)}</td><td style="font-size:13px;font-weight:700;color:${COR.texto};padding:5px 0 5px 8px;white-space:nowrap">${fmtMs(c.agora)}</td><td style="font-size:12px;padding:5px 0 5px 8px;white-space:nowrap">${difTexto(c.dif, false)}</td></tr>`).join('');
+  const linhas = lista.map(c => `<tr><td style="font-size:13px;color:${COR.texto};padding:5px 8px 5px 0">${esc(nomeCenario(c.chave))}</td><td width="26%" style="padding:5px 0">${barra((c.agora / max) * 100, COR.cenario)}</td><td style="font-size:13px;font-weight:700;color:${COR.texto};padding:5px 0 5px 8px;white-space:nowrap">${fmtMs(c.agora)}</td><td style="font-size:12px;padding:5px 0 5px 8px;white-space:nowrap">${difTexto(c.dif, false, semDado)}</td></tr>`).join('');
   return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0">${cab}${linhas}</table>`;
 }
 
@@ -190,12 +210,12 @@ function montarEmail(d) {
   const maxT = Math.max(...ult.map(h => h.total || 0), 1);
   const negrito = h => (h.run === atual.run ? 'font-weight:700;' : '');
   const lt = ult.map(h => `<tr><td width="40%" style="font-size:12px;color:${COR.texto};padding:4px 8px 4px 0;white-space:nowrap;${negrito(h)}">${rot(h)} ${h.passou ? '✅' : '❌'}</td><td style="padding:4px 0">${h.total != null ? barra((h.total / maxT) * 100, h.run === atual.run ? COR.hoje : COR.antes, 12) : ''}</td><td width="90" align="right" style="font-size:12px;color:${COR.texto};padding:4px 0 4px 8px;white-space:nowrap;${negrito(h)}">${fmtDur(h.total)}</td></tr>`).join('');
-  const ls = ult.map(h => { const p = h.cenarios ? (h.aprovados / h.cenarios) * 100 : 0; return `<tr><td width="40%" style="font-size:12px;color:${COR.texto};padding:4px 8px 4px 0;white-space:nowrap;${negrito(h)}">${rot(h)}</td><td style="padding:4px 0">${barra(p, p === 100 ? COR.barraOk : COR.barraErro, 12)}</td><td width="110" align="right" style="font-size:12px;color:${COR.texto};padding:4px 0 4px 8px;white-space:nowrap;${negrito(h)}">${p.toFixed(1)}% (${h.aprovados}/${h.cenarios})</td></tr>`; }).join('');
+  const ls = ult.map(h => { if (h.cenarios == null) return `<tr><td width="40%" style="font-size:12px;color:${COR.texto};padding:4px 8px 4px 0;white-space:nowrap;${negrito(h)}">${rot(h)}</td><td colspan="2" style="font-size:12px;color:${COR.texto3};padding:4px 0">não registrado (rodada de antes do histórico)</td></tr>`; const p = h.cenarios ? (h.aprovados / h.cenarios) * 100 : 0; return `<tr><td width="40%" style="font-size:12px;color:${COR.texto};padding:4px 8px 4px 0;white-space:nowrap;${negrito(h)}">${rot(h)}</td><td style="padding:4px 0">${barra(p, p === 100 ? COR.barraOk : COR.barraErro, 12)}</td><td width="110" align="right" style="font-size:12px;color:${COR.texto};padding:4px 0 4px 8px;white-space:nowrap;${negrito(h)}">${p.toFixed(1)}% (${h.aprovados}/${h.cenarios})</td></tr>`; }).join('');
   partes.push(cartao(`${titulo('📈', `Últimas ${ult.length} rodadas (${amb})`, 'Tempo total do CI (do início ao relatório) — a barra azul forte é a de hoje')}<table role="presentation" width="100%" cellpadding="0" cellspacing="0">${lt}</table>
     <div style="font-size:12px;color:${COR.texto2};margin:14px 0 6px 0">Taxa de sucesso (cenários que passaram)</div><table role="presentation" width="100%" cellpadding="0" cellspacing="0">${ls}</table>`));
 
   /* 6) 10 mais lentos; 7) os que mais ficaram lentos; 8) os que mais ficaram rápidos */
-  if (cmp.lentos.length) partes.push(cartao(`${titulo('🐢', `Os ${cmp.lentos.length} cenários mais lentos`, 'Tempo de hoje e a diferença para a rodada anterior (▲ vermelho = ficou mais lento).')}${tabelaCenarios(cmp.lentos, cmp.lentos[0].agora || 1)}`));
+  if (cmp.lentos.length) partes.push(cartao(`${titulo('🐢', `Os ${cmp.lentos.length} cenários mais lentos`, 'Tempo de hoje e a diferença para a rodada anterior (▲ vermelho = ficou mais lento).')}${tabelaCenarios(cmp.lentos, cmp.lentos[0].agora || 1, cmp.anterior ? 'sem tempo anterior' : undefined)}`));
   if (cmp.ficaramLentos.length) partes.push(cartao(`${titulo('⏫', 'Os que mais ficaram lentos', 'Maior aumento de tempo em relação à rodada anterior.')}${tabelaCenarios(cmp.ficaramLentos, Math.max(...cmp.ficaramLentos.map(c => c.agora), 1))}`));
   if (cmp.ficaramRapidos.length) partes.push(cartao(`${titulo('⏬', 'Os que mais ficaram rápidos', 'Maior ganho de tempo em relação à rodada anterior.')}${tabelaCenarios(cmp.ficaramRapidos, Math.max(...cmp.ficaramRapidos.map(c => c.agora), 1))}`));
 
@@ -239,4 +259,4 @@ ${partes.join('\n')}
   return { assunto: assunto(branch, st.passou), html, texto, passou: st.passou };
 }
 
-module.exports = { montarEmail, montarRodadas, assunto, situacao, duracoes, guardarNoHistorico, entradaHistorico, comparar, difTexto, fmtDur, fmtMs, ambienteDe, ETAPAS, FONTES, MAX_HISTORICO, MOSTRAR_ULTIMAS, PROJETO, esc };
+module.exports = { faltamNoHistorico, execucoesParaRecuperar, entradaRecuperada, montarEmail, montarRodadas, assunto, situacao, duracoes, guardarNoHistorico, entradaHistorico, comparar, difTexto, fmtDur, fmtMs, ambienteDe, ETAPAS, FONTES, MAX_HISTORICO, MOSTRAR_ULTIMAS, PROJETO, esc };
