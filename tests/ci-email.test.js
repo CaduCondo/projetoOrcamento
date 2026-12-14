@@ -179,7 +179,7 @@ test('qualquer etapa cancelada (máquina travou) diz qual foi e que não é defe
 });
 
 /* ---- pedido do dono em 14/12/2026: "não tem rodada anterior, mas teve" (o histórico da PROD estava vazio) ---- */
-test('sem rodada anterior gravada, o histórico é recuperado das execuções anteriores do GitHub (só o tempo)', () => {
+test('histórico com menos de 5 é completado das execuções anteriores do GitHub (só o tempo)', () => {
   const run = { id: 190, run_number: 190, head_sha: 'aaa111', updated_at: '2026-12-06T05:10:00Z', conclusion: 'success' };
   const jobs = [
     { name: 'Rodada rápida (smoke + sanity)', started_at: '2026-12-06T05:00:00Z', completed_at: '2026-12-06T05:01:00Z', conclusion: 'success' },
@@ -189,13 +189,15 @@ test('sem rodada anterior gravada, o histórico é recuperado das execuções an
   assert.deepEqual([r.run, r.numero, r.sha, r.passou, r.total, r.cenarios, r.recuperada], ['190', 190, 'aaa111', true, 300, null, true]);
   assert.equal(e.entradaRecuperada({ ...run, conclusion: 'failure' }, jobs).passou, false);
 
-  assert.equal(e.precisaRecuperar([], '208'), true, 'histórico vazio');
-  assert.equal(e.precisaRecuperar([{ run: '208' }], '208'), true, 'só a própria execução (reexecução)');
-  assert.equal(e.precisaRecuperar([{ run: '200' }], '208'), false, 'já tem a anterior gravada: usa ela');
+  assert.equal(e.faltamNoHistorico([], '208'), 4, 'histórico vazio: faltam 4 (com a atual dá 5)');
+  assert.equal(e.faltamNoHistorico([{ run: '208' }], '208'), 4, 'só a própria execução (reexecução)');
+  assert.equal(e.faltamNoHistorico([{ run: '1' }, { run: '2' }, { run: '3' }, { run: '4' }, { run: '5' }], '208'), 0, 'DEV com as 5 gravadas: nada a recuperar');
 
-  const execucoes = [208, 207, 190, 183, 180, 177, 173].map(n => ({ id: n, run_number: n, conclusion: n === 207 ? 'cancelled' : 'success' }));
-  assert.deepEqual(e.execucoesParaRecuperar(execucoes, 208).map(x => x.run_number), [177, 180, 183, 190],
+  const execucoes = [209, 208, 207, 190, 183, 180, 177, 173].map(n => ({ id: n, run_number: n, conclusion: n === 207 ? 'cancelled' : 'success' }));
+  assert.deepEqual(e.execucoesParaRecuperar(execucoes, [], 209, 4).map(x => x.run_number), [180, 183, 190, 208],
     'só as anteriores, sem as canceladas, as 4 mais novas (com a atual dá 5), da mais velha para a mais nova');
+  assert.deepEqual(e.execucoesParaRecuperar(execucoes, [{ run: '208', numero: 208 }], 209, 3).map(x => x.run_number), [180, 183, 190],
+    'PROD com a #208 gravada: completa com as mais velhas que ela, sem repetir');
 });
 
 test('com a rodada anterior recuperada, o e-mail compara o tempo e não mostra "0% (null/null)"', () => {

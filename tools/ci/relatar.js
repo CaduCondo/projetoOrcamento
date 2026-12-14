@@ -245,14 +245,15 @@ async function principal() {
   /* histórico (últimas 5) + o que está subindo */
   const arqHist = path.join(hist, `${amb.toLowerCase()}.json`);
   let historicoAntes = lerJson(arqHist, []);
-  if (email.precisaRecuperar(historicoAntes, runId)) {
-    /* nada gravado antes desta execução: recupera as anteriores do GitHub (mesmo workflow e branch) */
+  const faltam = email.faltamNoHistorico(historicoAntes, runId);
+  if (faltam > 0) {
+    /* histórico com menos de 5: completa com as execuções anteriores do GitHub (mesmo workflow e branch) */
     const wf = ghJson(['api', `repos/${repo}/actions/runs/${runId}`, '--jq', '{id: .workflow_id}'], {}).id;
     const execs = wf ? ghJson(['api', `repos/${repo}/actions/workflows/${wf}/runs?branch=${branch}&event=push&status=completed&per_page=30`, '--jq', '.workflow_runs'], []) : [];
-    const recuperadas = email.execucoesParaRecuperar(execs, env.RUN_NUMBER)
+    const recuperadas = email.execucoesParaRecuperar(execs, historicoAntes, env.RUN_NUMBER, faltam)
       .map(r => email.entradaRecuperada(r, ghJson(['api', `repos/${repo}/actions/runs/${r.id}/jobs?per_page=100`, '--jq', '.jobs'], [])))
       .filter(h => h.total != null);
-    if (recuperadas.length) console.log(`histórico de ${amb} vazio: ${recuperadas.length} rodada(s) anterior(es) recuperada(s) do GitHub`);
+    if (recuperadas.length) console.log(`histórico de ${amb} incompleto: ${recuperadas.length} rodada(s) anterior(es) recuperada(s) do GitHub`);
     historicoAntes = [...recuperadas, ...historicoAntes];
   }
   const listaJobs = env.JOBS_JSON ? lerJson(env.JOBS_JSON, []) : ghJson(['api', `repos/${repo}/actions/runs/${runId}/jobs?per_page=100`, '--jq', '.jobs'], []);

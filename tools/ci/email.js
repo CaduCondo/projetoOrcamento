@@ -95,13 +95,20 @@ function entradaHistorico({ run, numero, sha, data, passou, tempos, cenarios }) 
   return { run: String(run), numero: numero ? Number(numero) : null, sha, data, passou, total: tempos.total, etapas: tempos.etapas, aprovados: cenarios.filter(c => c.ok).length, cenarios: cenarios.length, tempos: porCenario };
 }
 
-/* Histórico vazio (ex.: a PROD só começou a gravar na rodada #208) ou só com a própria execução: as rodadas anteriores
-   são recuperadas das execuções do GitHub. Delas só se sabe o tempo (cenários não ficaram gravados), o que já basta
-   para o "Tempo do CI vs. rodada anterior" e para o gráfico das últimas rodadas. Pedido do dono em 14/12/2026. */
-const precisaRecuperar = (historico, runAtual) => !(Array.isArray(historico) ? historico : []).some(h => h && h.run !== String(runAtual));
-function execucoesParaRecuperar(execucoes, numeroAtual, max = MAX_HISTORICO - 1) {
-  return (execucoes || []).filter(r => r.run_number < Number(numeroAtual) && ['success', 'failure'].includes(r.conclusion))
-    .sort((a, b) => b.run_number - a.run_number).slice(0, max).reverse();
+/* Histórico incompleto (ex.: a PROD só começou a gravar na rodada #208): as rodadas que faltam para as 5 são recuperadas
+   das execuções anteriores do GitHub, mais velhas que a mais velha gravada. Delas só se sabe o tempo (cenários não
+   ficaram gravados), o que já basta para o "Tempo do CI vs. rodada anterior" e para o gráfico das últimas rodadas.
+   Pedido do dono em 14/12/2026: "as últimas 5 rodadas devem ser gravadas". */
+function faltamNoHistorico(historico, runAtual, max = MAX_HISTORICO) {
+  const anteriores = (Array.isArray(historico) ? historico : []).filter(h => h && h.run !== String(runAtual));
+  return Math.max(0, max - 1 - anteriores.length);
+}
+function execucoesParaRecuperar(execucoes, historico, numeroAtual, faltam) {
+  const gravadas = new Set((historico || []).map(h => String(h.run)));
+  const numeros = (historico || []).map(h => Number(h.numero)).filter(n => n > 0);
+  const limite = Math.min(Number(numeroAtual), ...numeros);
+  return (execucoes || []).filter(r => r.run_number < limite && !gravadas.has(String(r.id)) && ['success', 'failure'].includes(r.conclusion))
+    .sort((a, b) => b.run_number - a.run_number).slice(0, Math.max(0, faltam)).reverse();
 }
 function entradaRecuperada(run, jobs) {
   const t = duracoes(jobs, run.updated_at);
@@ -252,4 +259,4 @@ ${partes.join('\n')}
   return { assunto: assunto(branch, st.passou), html, texto, passou: st.passou };
 }
 
-module.exports = { precisaRecuperar, execucoesParaRecuperar, entradaRecuperada, montarEmail, montarRodadas, assunto, situacao, duracoes, guardarNoHistorico, entradaHistorico, comparar, difTexto, fmtDur, fmtMs, ambienteDe, ETAPAS, FONTES, MAX_HISTORICO, MOSTRAR_ULTIMAS, PROJETO, esc };
+module.exports = { faltamNoHistorico, execucoesParaRecuperar, entradaRecuperada, montarEmail, montarRodadas, assunto, situacao, duracoes, guardarNoHistorico, entradaHistorico, comparar, difTexto, fmtDur, fmtMs, ambienteDe, ETAPAS, FONTES, MAX_HISTORICO, MOSTRAR_ULTIMAS, PROJETO, esc };
