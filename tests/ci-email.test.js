@@ -177,3 +177,33 @@ test('qualquer etapa cancelada (máquina travou) diz qual foi e que não é defe
   assert.match(r.motivo, /Ponta a ponta completo/);
   assert.match(r.motivo, /nada foi publicado/);
 });
+
+/* ---- pedido do dono em 14/12/2026: "não tem rodada anterior, mas teve" (o histórico da PROD estava vazio) ---- */
+test('sem rodada anterior gravada, o histórico é recuperado das execuções anteriores do GitHub (só o tempo)', () => {
+  const run = { id: 190, run_number: 190, head_sha: 'aaa111', updated_at: '2026-12-06T05:10:00Z', conclusion: 'success' };
+  const jobs = [
+    { name: 'Rodada rápida (smoke + sanity)', started_at: '2026-12-06T05:00:00Z', completed_at: '2026-12-06T05:01:00Z', conclusion: 'success' },
+    { name: 'Publicar site', started_at: '2026-12-06T05:04:00Z', completed_at: '2026-12-06T05:05:00Z', conclusion: 'success' },
+  ];
+  const r = e.entradaRecuperada(run, jobs);
+  assert.deepEqual([r.run, r.numero, r.sha, r.passou, r.total, r.cenarios, r.recuperada], ['190', 190, 'aaa111', true, 300, null, true]);
+  assert.equal(e.entradaRecuperada({ ...run, conclusion: 'failure' }, jobs).passou, false);
+
+  assert.equal(e.precisaRecuperar([], '208'), true, 'histórico vazio');
+  assert.equal(e.precisaRecuperar([{ run: '208' }], '208'), true, 'só a própria execução (reexecução)');
+  assert.equal(e.precisaRecuperar([{ run: '200' }], '208'), false, 'já tem a anterior gravada: usa ela');
+
+  const execucoes = [208, 207, 190, 183, 180, 177, 173].map(n => ({ id: n, run_number: n, conclusion: n === 207 ? 'cancelled' : 'success' }));
+  assert.deepEqual(e.execucoesParaRecuperar(execucoes, 208).map(x => x.run_number), [177, 180, 183, 190],
+    'só as anteriores, sem as canceladas, as 4 mais novas (com a atual dá 5), da mais velha para a mais nova');
+});
+
+test('com a rodada anterior recuperada, o e-mail compara o tempo e não mostra "0% (null/null)"', () => {
+  const d = dados();
+  const velha = { run: '7', numero: 43, sha: 'y', data: '2026-12-05T01:00:00Z', passou: true, total: 260, etapas: {}, aprovados: null, cenarios: null, tempos: {}, recuperada: true };
+  const m = e.montarEmail({ ...d, historico: [velha, d.atual] });
+  assert.ok(!m.html.includes('sem rodada anterior'), 'tinha rodada antes: compara');
+  assert.match(m.html, /Tempo do CI vs\. rodada anterior: <span[^>]*>▼ -1min/);
+  assert.ok(!m.html.includes('null'), 'nada de "null" no e-mail');
+  assert.match(m.html, /#43 ·[\s\S]*?não registrado/, 'rodada antiga sem contagem de cenários diz isso');
+});

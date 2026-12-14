@@ -113,7 +113,7 @@ Resultado final conferido (valor, sinal, texto) e recarregar a página nos cená
 | **wip** | *Working in Progress*: escrevendo código | começou | o código funciona e passa nos testes escritos |
 | **wtt** | *Working on The Tests*: reforçando os testes | o código está pronto | testes de lógica, E2E, mutação, regressão e segurança completos e verdes |
 | **done** | pronto no ambiente de teste | CI do `dev` verde e conferido em `/dev/` | a produção é publicada |
-| **em-producao** | no ar | o CI marca **sozinho** quando a `main` é publicada, e fecha a issue | — |
+| **em-producao** | no ar | o CI marca **sozinho** quando a `main` é publicada (não fecha: fechar manda e-mail) | — |
 
 Prioridade: `P0` (para tudo) · `P1` · `P2` · `P3`. Tipo: `enhancement`, `bug`, `epic`. Bugs achados pelo CI entram sozinhos (`ci-automatico`).
 
@@ -123,7 +123,7 @@ Prioridade: `P0` (para tudo) · `P1` · `P2` · `P3`. Tipo: `enhancement`, `bug`
 3. **wtt:** completar a pirâmide: lógica, E2E (celular e computador), mutação, regressão do que já existe, teste negativo de segurança.
 4. **Documentar:** regra de negócio, decisão em PEDIDOS-E-DECISOES, comentários no código.
 5. **Enviar ao `dev`** → CI → conferir em `/dev/` → `done`.
-6. **PR dev → main** → merge só com os checks verdes → produção → o CI marca `em-producao` e fecha.
+6. **PR dev → main** → merge só com os checks verdes → produção → o CI marca `em-producao`.
 7. **Se um teste reprovar no CI:** abre uma issue `bug` sozinho (com erro, evidência e como reproduzir). Corrigir o app ou o teste (entendendo a causa), criar/reforçar o teste de regressão, provar por mutação. O CI marca `done` quando passar de novo.
 
 ### Definition of Done

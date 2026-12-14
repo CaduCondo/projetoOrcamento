@@ -63,7 +63,9 @@ Depois de publicar (dev **e** produção), o job "Conferir o site publicado" (`e
   últimas 5 execuções, **tempo de cada etapa** (agora × média), cenários que mudaram de tempo e os mais demorados; lista de
   falhas com o **link da issue** e do **quadro**; **commits** do pacote; links das evidências.
 - **Histórico**: branch `ci-historico`, arquivos `dev.json` e `prod.json`, **só as últimas 5** execuções de cada ambiente
-  (a 6ª apaga a mais antiga). Fotos das falhas em `evidencias/<ambiente>/<execução>/`, apagadas junto com a execução.
+  (a 6ª apaga a mais antiga). Se o arquivo do ambiente ainda não tem rodada anterior (ex.: a PROD começou a gravar só na
+  #208), o CI recupera até 4 execuções anteriores do GitHub (só o tempo; a contagem de cenários aparece como "não registrado").
+  Fotos das falhas em `evidencias/<ambiente>/<execução>/`, apagadas junto com a execução.
 - **Issue de falha**: uma por cenário (sem duplicar), com tipo de teste, passo a passo (✅/❌ por passo), **massa usada**
   (conta, data fixa, pré-condições "Dado"), erro, fotos e como reproduzir. Pacote muito quebrado: até 10 issues, o resto
   numa issue só. Quando o cenário volta a passar, a issue vira `done` sem comentário (o e-mail já conta).
