@@ -427,3 +427,7 @@ Pedido do dono (14/12/2026): parou de querer o e-mail "Re: [CaduCondo/projetoOrc
 - **Causa do e-mail extra:** ao publicar a `main`, o CI **fechava** as issues `done`; fechar issue faz o GitHub avisar quem participa dela. **Decisão:** o CI só troca a etiqueta para `em-producao` (etiqueta não gera e-mail) e não fecha nem reabre issue. As que foram ao ar já aparecem no e-mail do CI.
 - **Causa do "sem rodada anterior":** o histórico estava sendo gravado certo (DEV com as 5), mas a PROD só começou a gravar na #208; a PROD anterior (#190) é de antes do histórico existir. **Decisão:** histórico com menos de 5, o CI completa com as execuções anteriores do mesmo workflow e branch pela API do GitHub (mais velhas que a mais velha gravada) (tempo total e por etapa); a contagem de cenários delas aparece como "não registrado".
 - Testes: `tests/ci-email.test.js` (recuperação e e-mail sem "null") e `tests/ci-relatar.test.js` (CI não fecha/reabre issue).
+
+### 5.51 App para as lojas: pesquisa e plano (issue #13)
+**Pedido:** pesquisar empacotar o site com Capacitor (Android/iOS) para ter acesso real a arquivos no celular.
+**Decisão:** entregue só o **plano** em [APP-LOJAS.md](APP-LOJAS.md); nada pago nem criado. Recomendação: seguir com o PWA e, se o dono quiser, fazer um `.apk` de teste (R$ 0) antes de qualquer conta de loja. iPhone fica por último (Mac + US$ 99/ano).
