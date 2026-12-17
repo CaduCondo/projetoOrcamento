@@ -222,15 +222,15 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - uses: actions/download-artifact@v4          # relatório dos testes desta execução
+      - uses: actions/download-artifact@v8          # relatório dos testes desta execução
         with:
           name: e2e-relatorio
           path: relatorio-baixado
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: e2e-nuvem-relatorio
           path: relatorio-baixado-nuvem
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: e2e-smoke-relatorio
           path: relatorio-baixado-smoke
@@ -340,22 +340,22 @@ jobs:
         run: |
           if git fetch --depth=50 origin ci-historico; then git worktree add -B ci-historico ci-historico FETCH_HEAD
           else git worktree add --orphan -b ci-historico ci-historico; fi
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         continue-on-error: true                     # se a etapa nem rodou, não há relatório
         with:
           name: e2e-smoke-relatorio
           path: baixado/smoke
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         continue-on-error: true
         with:
           name: e2e-relatorio
           path: baixado/e2e
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         continue-on-error: true
         with:
           name: e2e-nuvem-relatorio
           path: baixado/nuvem
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         continue-on-error: true
         with:
           name: conferir-no-ar
