@@ -31,7 +31,7 @@ jobs:
     outputs:
       artefato-url: ${{ steps.relatorio.outputs.artifact-url }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0                       # histórico para saber quais arquivos o pacote mexeu (sanity)
       - uses: actions/setup-node@v4
@@ -61,7 +61,7 @@ jobs:
       - name: Guardar relatório, fotos e resultado (sempre, passando ou não)
         id: relatorio
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: e2e-smoke-relatorio
           path: |
@@ -81,7 +81,7 @@ jobs:
     needs: [smoke]                             # rodada completa só se a rápida passou
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -108,7 +108,7 @@ jobs:
     outputs:
       artefato-url: ${{ steps.relatorio.outputs.artifact-url }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -135,7 +135,7 @@ jobs:
       - name: Guardar relatório, fotos e resultado (sempre, passando ou não)
         id: relatorio
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: e2e-relatorio
           path: |
@@ -153,7 +153,7 @@ jobs:
     outputs:
       artefato-url: ${{ steps.relatorio.outputs.artifact-url }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -184,7 +184,7 @@ jobs:
       - name: Guardar relatório, fotos e resultado (sempre, passando ou não)
         id: relatorio
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: e2e-nuvem-relatorio
           path: |
@@ -211,26 +211,26 @@ jobs:
       group: pages
       cancel-in-progress: false
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: main
           path: main
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: dev
           path: dev
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - uses: actions/download-artifact@v4          # relatório dos testes desta execução
+      - uses: actions/download-artifact@v8          # relatório dos testes desta execução
         with:
           name: e2e-relatorio
           path: relatorio-baixado
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: e2e-nuvem-relatorio
           path: relatorio-baixado-nuvem
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: e2e-smoke-relatorio
           path: relatorio-baixado-smoke
@@ -300,7 +300,7 @@ jobs:
       VERSAO_ESPERADA: ${{ github.sha }}
       COM_DADOS: '1'
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -310,7 +310,7 @@ jobs:
         run: bash tools/ci/instalar-chrome.sh
       - name: Conferir o site no ar (carimbo do commit testado, página, ciclo real com limpeza da conta de teste)
         run: npm run e2e:publicado
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         id: relatorio
         if: always()
         with:
@@ -335,27 +335,27 @@ jobs:
     env:
       AMB: ${{ github.ref_name == 'main' && 'prod' || 'dev' }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Abrir o histórico (branch ci-historico; criada na primeira vez)
         run: |
           if git fetch --depth=50 origin ci-historico; then git worktree add -B ci-historico ci-historico FETCH_HEAD
           else git worktree add --orphan -b ci-historico ci-historico; fi
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         continue-on-error: true                     # se a etapa nem rodou, não há relatório
         with:
           name: e2e-smoke-relatorio
           path: baixado/smoke
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         continue-on-error: true
         with:
           name: e2e-relatorio
           path: baixado/e2e
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         continue-on-error: true
         with:
           name: e2e-nuvem-relatorio
           path: baixado/nuvem
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         continue-on-error: true
         with:
           name: conferir-no-ar
@@ -418,7 +418,7 @@ jobs:
           exit 1
       - name: Guardar o e-mail montado (para conferir como ficou)
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: relatorio-email
           path: relatorio-ci/
