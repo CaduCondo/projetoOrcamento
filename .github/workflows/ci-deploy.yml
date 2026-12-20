@@ -61,7 +61,7 @@ jobs:
       - name: Guardar relatório, fotos e resultado (sempre, passando ou não)
         id: relatorio
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: e2e-smoke-relatorio
           path: |
@@ -135,7 +135,7 @@ jobs:
       - name: Guardar relatório, fotos e resultado (sempre, passando ou não)
         id: relatorio
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: e2e-relatorio
           path: |
@@ -184,7 +184,7 @@ jobs:
       - name: Guardar relatório, fotos e resultado (sempre, passando ou não)
         id: relatorio
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: e2e-nuvem-relatorio
           path: |
@@ -310,7 +310,7 @@ jobs:
         run: bash tools/ci/instalar-chrome.sh
       - name: Conferir o site no ar (carimbo do commit testado, página, ciclo real com limpeza da conta de teste)
         run: npm run e2e:publicado
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         id: relatorio
         if: always()
         with:
@@ -418,7 +418,7 @@ jobs:
           exit 1
       - name: Guardar o e-mail montado (para conferir como ficou)
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: relatorio-email
           path: relatorio-ci/
