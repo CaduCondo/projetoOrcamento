@@ -4,7 +4,7 @@ Registro de **tudo o que o dono do projeto (Cadu) pediu**, na ordem em que surgi
 Serve como memória do projeto: quem for mexer no código deve ler aqui o *porquê* de cada coisa.
 Cada item pendente também vira uma *issue* no GitHub (veja [KANBAN.md](KANBAN.md)).
 
-Legenda: ✅ feito e em produção · 🧪 feito no ambiente de teste (`dev`) · 📋 pendente (issue no GitHub)
+Legenda: ✅ feito e em produção · 🧪 feito no ambiente de teste (`develop`) · 📋 pendente (issue no GitHub)
 
 ---
 
@@ -41,7 +41,7 @@ Legenda: ✅ feito e em produção · 🧪 feito no ambiente de teste (`dev`) ·
 
 ## 4. Plataforma
 - **Login** por e-mail e senha; dados **na nuvem** (Firebase Auth + Firestore); rodando de graça no GitHub Pages. ✅
-- **Dois ambientes**: PRODUÇÃO (`main`) e TESTE (`dev`), cada um com **seu próprio banco**; o teste tem faixa laranja. ✅
+- **Dois ambientes**: PRODUÇÃO (`main`) e TESTE (`develop`), cada um com **seu próprio banco**; o teste tem faixa laranja. ✅
 - Publicação automática só se **todos os testes passarem**. ✅
 - Código **dividido em arquivos pequenos** por assunto, reaproveitando trechos, em vez de um arquivo gigante. ✅
 - **Documentar tudo** o que foi pedido e como fazer cada procedimento (este arquivo e o [PASSO-A-PASSO.md](PASSO-A-PASSO.md)). 🧪
@@ -224,7 +224,7 @@ Pedido do dono: testes funcionais E2E de cada funcionalidade, **sem falso positi
 ## 6. Princípios que combinamos
 - **Privacidade primeiro:** planilhas, backups e dados pessoais **nunca** vão para o GitHub (repositório público).
 - **Honestidade com o usuário:** o que a tela promete é o que o sistema faz.
-- **Testar antes de publicar:** tudo vai primeiro para `dev`; só vai para produção com aprovação do dono.
+- **Testar antes de publicar:** tudo vai primeiro para `develop`; só vai para produção com aprovação do dono.
 - **Usabilidade acima de tudo:** o app tem muita informação; cada novidade deve ficar simples (poucos botões, escolhas padrão boas, nada obrigatório).
 - **Linguagem simples** com o dono (não é da área de TI): passos clicáveis, um por vez.
 
@@ -241,10 +241,10 @@ Pedido do dono: testes funcionais E2E de cada funcionalidade, **sem falso positi
 
 ### 5.26 CI que avisa sozinho: relatório, bugs e e-mail (issues #15 e #16)
 Pedido do dono: o processo tem que ser **automático**, sem depender de alguém abrir o relatório, e os testes têm que ter **certeza** de testar de verdade (sem falso positivo).
-- **E-mail com o resultado:** ao fim de cada execução (push em `main`/`dev`), o CI comenta na issue fixa **"📬 Resultados do CI"** mencionando o dono; o GitHub manda o e-mail (resumo por etapa, quantos cenários passaram, links). O título do aviso diz a verdade: ✅ tudo passou · ⚠️ testes passaram mas a publicação falhou · ❌ algo reprovou. Para receber: no GitHub, Settings → Notifications, deixar e-mail ligado para "Participating, @mentions".
+- **E-mail com o resultado:** ao fim de cada execução (push em `main`/`develop`), o CI comenta na issue fixa **"📬 Resultados do CI"** mencionando o dono; o GitHub manda o e-mail (resumo por etapa, quantos cenários passaram, links). O título do aviso diz a verdade: ✅ tudo passou · ⚠️ testes passaram mas a publicação falhou · ❌ algo reprovou. Para receber: no GitHub, Settings → Notifications, deixar e-mail ligado para "Participating, @mentions".
 - **Relatório abrível:** quando tudo passa, o relatório do Playwright (passo a passo e foto de cada cenário) fica em `https://caducondo.github.io/projetoOrcamento/relatorio/dev/` (e `/relatorio/main/`). Fica só o último de cada ambiente. Quando algo reprova, o site não é publicado; o relatório, as fotos e o trace vão num `.zip` (link no aviso, vale 14 dias).
-- **Bug automático:** cada cenário reprovado vira uma issue `bug` + `backlog` + `P1` + `ci-automatico` (título `[CI/dev] nome do cenário`), com erro, evidência e como reproduzir. Não duplica; **fecha sozinha** (`done`) quando o cenário volta a passar. Falha dos testes de lógica ou da publicação também vira issue.
-- **Provado de verdade (25/11/2026):** estragamos a tabela do mês de propósito no `dev`; o E2E reprovou, o site não foi publicado, a issue #46 abriu sozinha com o erro e fechou sozinha quando desfizemos o defeito.
+- **Bug automático:** cada cenário reprovado vira uma issue `bug` + `backlog` + `P1` + `ci-automatico` (título `[CI/develop] nome do cenário`), com erro, evidência e como reproduzir. Não duplica; **fecha sozinha** (`done`) quando o cenário volta a passar. Falha dos testes de lógica ou da publicação também vira issue.
+- **Provado de verdade (25/11/2026):** estragamos a tabela do mês de propósito no `develop`; o E2E reprovou, o site não foi publicado, a issue #46 abriu sozinha com o erro e fechou sozinha quando desfizemos o defeito.
 - **Correções no caminho:** o aviso dizia "tudo passou" mesmo com a publicação falhando (agora testado); a publicação falhava às vezes com "No artifacts named github-pages" (o GitHub demora a listar o pacote novo): agora o CI espera o pacote aparecer e tenta de novo uma vez.
 - Código: `tools/ci/relatar.js` (regras testadas em `tests/ci-relatar.test.js`) e `.github/workflows/ci-deploy.yml`.
 
@@ -352,7 +352,7 @@ Pedido do dono: garantir que os testes rodaram na versão **antes** de ir para p
 - **Carimbo de versão:** o `build.py` grava o commit na página (`<meta name="versao">`). Depois de publicar, o job **"Conferir o site publicado"** espera o GitHub Pages trocar a versão e confirma que o que está no ar é **exatamente** o commit testado.
 - **No ar (dev e produção):** a página abre, mostra o login, usa o Firebase do próprio ambiente e não gera erro; e um **ciclo real** cria uma conta `teste-auto+...@example.com`, lança, recarrega, confere que voltou do banco e **apaga tudo** (lançamentos, cadastro e o login).
 - **Limpeza segura:** só a conta criada naquele instante, pela própria sessão dela (as regras do banco só deixam ela mexer nos próprios dados); só e-mails nesse formato; **nunca** listar ou apagar em lote. Se falhar, o teste reprova, abre issue P0 e diz o e-mail para remover à mão.
-- **Limite honesto:** em produção o teste roda **depois** da publicação (não dá para testar o site real antes de ele existir); por isso a produção só é publicada depois que **a mesma versão** passou em tudo no `dev`/PR. Se a conferência falhar na produção, a issue P0 avisa na hora.
+- **Limite honesto:** em produção o teste roda **depois** da publicação (não dá para testar o site real antes de ele existir); por isso a produção só é publicada depois que **a mesma versão** passou em tudo no `develop`/PR. Se a conferência falhar na produção, a issue P0 avisa na hora.
 - Ensaio local nos emuladores: o banco ficou vazio depois do ciclo.
 
 ### 5.41 Nome da categoria: sem balão no Ano, janela de gerenciar no Mês (issue #89)
@@ -415,7 +415,7 @@ Pedido do dono: uma rodada rápida (máx. 5 min) que garante o mais importante e
 - **Rodada rápida** = smoke (`@smoke`, 7 cenários que não podem quebrar) + sanity (`@principal` das telas que o pacote mexeu, escolhidas por `tools/ci/smoke.js`). `globalTimeout` de 5 min. Leva ~20–30 s.
 - **Decisão (dúvida do dono):** smoke falhou → a completa **não** roda (fail-fast; o smoke é o critério de entrada dos testes planejados, ISTQB "build verification test"). Evita falhas em cascata e e-mails extras.
 - **Produção:** a conferência no ar (já existia) entra no relatório; conta `teste-auto+...@example.com` criada e apagada pela própria sessão.
-- **Aviso único:** o job "Avisar" espera tudo (inclusive a conferência no ar) e roda só em push de `dev`/`main`, nunca em PR nem em execução cancelada; `concurrency` cancela a execução velha da mesma branch (menos na `main`). Bugs: no máximo 10 issues por execução; nada de comentário ao marcar `done` ou ao promover para produção. A conferência no ar não abre mais issue própria.
+- **Aviso único:** o job "Avisar" espera tudo (inclusive a conferência no ar) e roda só em push de `develop`/`main`, nunca em PR nem em execução cancelada; `concurrency` cancela a execução velha da mesma branch (menos na `main`). Bugs: no máximo 10 issues por execução; nada de comentário ao marcar `done` ou ao promover para produção. A conferência no ar não abre mais issue própria.
 - **E-mail próprio** (primeira versão pelo Gmail; trocado pelo Resend no ajuste abaixo): assunto `✅/❌ Projeto Gerenciamento Orçamento - DEV/PROD - PASSOU/FALHOU`; HTML só com tabelas (Gmail). Sem os segredos, cai no comentário da issue 📬 (um por execução).
 - **Histórico** na branch `ci-historico` (`dev.json`, `prod.json`, últimas 5) + fotos das falhas (aparecem dentro da issue).
 - Testes: `tests/ci-smoke.test.js`, `tests/ci-email.test.js`, `tests/ci-relatar.test.js`, `tests/ci-garantias.test.js`; 12 mutações manuais, todas reprovaram.

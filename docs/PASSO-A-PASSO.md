@@ -73,11 +73,11 @@ Depois **apague a conta de teste**: Authentication → **Usuários** → ⋮ →
 
 ## 5. Rotina de desenvolvimento: do teste à produção
 Quem programa (você pode pedir ao Claude) segue sempre este caminho:
-1. `git switch dev` — trabalhar no ramo de teste.
+1. `git switch develop` — trabalhar no ramo de teste.
 2. Fazer a mudança e rodar `npm test` (todos os testes devem passar).
 3. `git add -A` · `git commit -m "o que mudou"` · `git push` — o GitHub roda os testes e, se passarem, atualiza o site **de teste** (`/dev/`).
 4. **Conferir** no site de teste (faixa laranja "AMBIENTE DE TESTE").
-5. Estando bom, abrir um *Pull Request* de `dev` para `main` (`gh pr create --base main --head dev`), conferir que os testes ficaram verdes e **aprovar/mesclar**.
+5. Estando bom, abrir um *Pull Request* de `develop` para `main` (`gh pr create --base main --head develop`), conferir que os testes ficaram verdes e **aprovar/mesclar**.
    O GitHub publica a **produção**.
 6. Se algo der errado na produção: reverter o *merge* (`git revert`) e enviar — os testes e a publicação rodam de novo.
 
@@ -92,10 +92,10 @@ npm run serve        # abre em http://localhost:8000
 Outros ambientes: `python build.py --env local` (sem Firebase, dados só no navegador) e `--env prod`.
 
 ## 7. Como o site é publicado
-- O arquivo `.github/workflows/ci-deploy.yml` roda a cada envio: **1)** os testes; **2)** se passarem e o envio for em `main` ou `dev`, monta o site
-  (produção = ramo `main` na raiz; teste = ramo `dev` em `/dev/`) e publica no GitHub Pages.
+- O arquivo `.github/workflows/ci-deploy.yml` roda a cada envio: **1)** os testes; **2)** se passarem e o envio for em `main` ou `develop`, monta o site
+  (produção = ramo `main` na raiz; teste = ramo `develop` em `/dev/`) e publica no GitHub Pages.
 - O GitHub Pages está no modo **"GitHub Actions"** (Settings → Pages → Source).
-- O ambiente `github-pages` precisa **permitir os ramos `main` e `dev`** (Settings → Environments → github-pages → *Deployment branches*), senão a publicação do `dev` falha.
+- O ambiente `github-pages` precisa **permitir os ramos `main` e `develop`** (Settings → Environments → github-pages → *Deployment branches*), senão a publicação do `develop` falha.
 - Acompanhar: aba **Actions** do repositório; ou `gh run list`.
 
 ## 8. Backup, restaurar e exportar

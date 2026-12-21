@@ -38,14 +38,14 @@ gh issue list --label wip   # ver o quadro por coluna
 - Mencionar `#N` nas mensagens de commit.
 - Bug achado pelos testes ou pelo dono: abrir a issue **antes** de corrigir.
 - **Quadro de colunas (GitHub Projects):** ainda não ligado. Exige uma vez o Cadu rodar `gh auth refresh -s project -h github.com` (abre o navegador). Até lá, as etiquetas `backlog/wip/done` fazem o papel das colunas.
-- **Estados** (detalhes e definições de "pronto" em `docs/ENGENHARIA.md` §5): `backlog` ideia · `todo` pronta (tem **cenários BDD**, critérios, testes planejados, riscos de segurança vistos) · `wip` escrevendo código (TDD: teste primeiro) · `wtt` *Working on The Tests* (completar lógica, E2E, mutação, regressão, segurança) · `done` verde no `dev` e conferido · `em-producao` no ar (o CI marca; não fecha, porque fechar issue manda e-mail do github-actions[bot] ao dono, #109).
+- **Estados** (detalhes e definições de "pronto" em `docs/ENGENHARIA.md` §5): `backlog` ideia · `todo` pronta (tem **cenários BDD**, critérios, testes planejados, riscos de segurança vistos) · `wip` escrevendo código (TDD: teste primeiro) · `wtt` *Working on The Tests* (completar lógica, E2E, mutação, regressão, segurança) · `done` verde no `develop` e conferido · `em-producao` no ar (o CI marca; não fecha, porque fechar issue manda e-mail do github-actions[bot] ao dono, #109).
 - Issue nova segue `.github/ISSUE_TEMPLATE/`: **cenário BDD, resultado esperado e obtido, evidência, teste de regressão que vai nascer**, regras de negócio (RN-xx) envolvidas.
 - Bug achado pelo CI **já vira issue sozinho** (`ci-automatico`): não abrir outra; corrigir, criar/reforçar o teste de regressão e provar por mutação.
 - Manter o quadro limpo: conferir se há issues antigas marcadas `wip` que já foram entregues.
 
-### 2. Desenvolver sempre na branch `dev`
-- Nunca commitar direto na `main`. Branch: `dev`. Mensagens de commit em português, curtas, dizendo o que mudou para o usuário.
-- Fluxo de uma tarefa: issue (`todo`) → `wip` (**teste primeiro**, TDD) → `wtt` → push em `dev` → CI → conferir em `/dev/` → `done` → PR → merge com checks verdes → produção → `em-producao` (o CI marca).
+### 2. Desenvolver sempre na branch `develop`
+- Nunca commitar direto na `main`. Branch: `develop`. Mensagens de commit em português, curtas, dizendo o que mudou para o usuário.
+- Fluxo de uma tarefa: issue (`todo`) → `wip` (**teste primeiro**, TDD) → `wtt` → push em `develop` → CI → conferir em `/dev/` → `done` → PR → merge com checks verdes → produção → `em-producao` (o CI marca).
 
 ### 3. Testes: três camadas, todas obrigatórias
 | Camada | Comando | Para quê |
@@ -68,14 +68,14 @@ Regras dos testes E2E (as do dono):
 | | PRODUÇÃO | TESTE / DEV |
 |---|---|---|
 | Endereço | https://caducondo.github.io/projetoOrcamento/ | https://caducondo.github.io/projetoOrcamento/dev/ |
-| Branch | `main` | `dev` |
+| Branch | `main` | `develop` |
 | Firebase | `gerenciarorcamento` | `gerenciarorcamento-dev` (banco separado) |
 
-CI (`.github/workflows/ci-deploy.yml`): jobs `testes` + `e2e` → só então `publicar` (GitHub Pages). Push em `dev` publica o `/dev/`; merge em `main` publica a produção. Se algo falha, o site continua como estava.
+CI (`.github/workflows/ci-deploy.yml`): jobs `testes` + `e2e` → só então `publicar` (GitHub Pages). Push em `develop` publica o `/dev/`; merge em `main` publica a produção. Se algo falha, o site continua como estava.
 
-### 5. Passar para produção (PR dev → main)
-1. `git push` em `dev`, esperar o CI ficar verde (`gh pr checks N --watch`).
-2. Abrir o PR: `gh pr create --base main --head dev --title "..." --body "..."` (descrever em português o que muda para o usuário; terminar o corpo com a linha de atribuição do Claude Code).
+### 5. Passar para produção (PR develop → main)
+1. `git push` em `develop`, esperar o CI ficar verde (`gh pr checks N --watch`).
+2. Abrir o PR: `gh pr create --base main --head develop --title "..." --body "..."` (descrever em português o que muda para o usuário; terminar o corpo com a linha de atribuição do Claude Code).
 3. **O merge agora é feito por mim (Claude)**, por ordem do dono em 29/11/2026 ("eu espero que você faça tudo isso"): com os checks "Testes" e "Testes de ponta a ponta (Chrome)" verdes, uso a ferramenta de merge do GitHub e **não peço mais para o Cadu clicar**. A `main` continua protegida (checks obrigatórios, sem force push); nunca contornar um bloqueio: se o merge for negado, dizer a ele em uma frase o que aconteceu. Depois do merge o job "Conferir o site publicado" prova que a versão no ar é a testada.
 4. Depois do merge: esperar o "Publicar site" terminar e conferir que a produção abre (HTTP 200).
 5. Se o dono carregar dados em produção: pedir um backup depois e rodar `python -I tools/planilha/comparar-backup.py <original> <atual>` para provar que os totais não mudaram.
