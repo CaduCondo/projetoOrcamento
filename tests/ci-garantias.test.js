@@ -39,7 +39,7 @@ test('a rodada rápida vem primeiro e barra tudo: a completa só roda depois del
 
 test('um aviso só por execução: só DEV e PROD, nunca em PR nem em execução cancelada', () => {
   const avisar = job('avisar');
-  assert.match(avisar, /if: \$\{\{ !cancelled\(\) && github\.event_name != 'pull_request' && \(github\.ref_name == 'main' \|\| github\.ref_name == 'dev'\) \}\}/);
+  assert.match(avisar, /if: \$\{\{ !cancelled\(\) && github\.event_name != 'pull_request' && \(github\.ref_name == 'main' \|\| github\.ref_name == 'develop'\) \}\}/);
   assert.match(avisar, /needs: \[smoke, testes, e2e, e2e-nuvem, publicar, conferir-no-ar\]/, 'espera tudo, inclusive a conferência no ar, para avisar uma vez só');
   assert.match(ci, /concurrency:\n  group: ci-\$\{\{ github\.ref \}\}\n  cancel-in-progress: \$\{\{ github\.ref != 'refs\/heads\/main' \}\}/);
   assert.equal((ci.match(/gh api "repos\/\$\{\{ github\.repository \}\}\/issues" -f title/g) || []).length, 0, 'nenhum outro job abre issue por conta própria');

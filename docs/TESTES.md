@@ -11,7 +11,7 @@ envio (push) ─▶ 1. RODADA RÁPIDA (smoke + sanity, máx. 5 min)
                     ▼ passou
                 2. RODADA COMPLETA (ao mesmo tempo): lógica + regras do banco · ponta a ponta (Chrome) · nuvem (emuladores)
                     │ falhou ──▶ issue(s) + e-mail ❌. Nada é publicado.
-                    ▼ passou (só em dev e main)
+                    ▼ passou (só em develop e main)
                 3. PUBLICA o site ─▶ 4. CONFERE O SITE NO AR (conta de teste criada e apagada)
                     ▼
                 5. UM e-mail: "✅/❌ Projeto Gerenciamento Orçamento - DEV/PROD - PASSOU/FALHOU"
@@ -56,7 +56,7 @@ Depois de publicar (dev **e** produção), o job "Conferir o site publicado" (`e
   issue diz qual conta de teste remover à mão.
 
 ## 5. O e-mail do relatório
-- **Um por execução**, só de DEV (branch `dev`) e PROD (branch `main`). Nunca em PR, branch de trabalho ou execução cancelada.
+- **Um por execução**, só de DEV (branch `develop`) e PROD (branch `main`). Nunca em PR, branch de trabalho ou execução cancelada.
   Dois envios seguidos na mesma branch: o mais novo cancela o anterior (menos na `main`).
 - Assunto: `✅ Projeto Gerenciamento Orçamento - DEV - PASSOU` (ou `❌ ... FALHOU`, `PROD`).
 - Corpo: aprovados, tempo total (mais rápido/lento que a média), falhas; gráficos do **tempo total** e da **aprovação** nas

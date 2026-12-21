@@ -5,7 +5,7 @@
 | | **PRODUÇÃO** (uso de verdade) | **TESTE / DEV** (onde se experimenta) |
 |---|---|---|
 | Endereço | https://caducondo.github.io/projetoOrcamento/ | https://caducondo.github.io/projetoOrcamento/dev/ |
-| Código vem do ramo | `main` | `dev` |
+| Código vem do ramo | `main` | `develop` |
 | Banco e login (Firebase) | projeto `gerenciarorcamento` | projeto `gerenciarorcamento-dev` |
 | Aparência | normal | faixa laranja "AMBIENTE DE TESTE" e título `[TESTE]` |
 
@@ -13,10 +13,10 @@ Os dois bancos são **totalmente separados**: nada que se faça no teste aparece
 Contas de um ambiente não existem no outro (é preciso criar a conta nos dois).
 
 ## Rotina para criar algo novo
-1. Trabalhar no ramo `dev` (`git switch dev`).
+1. Trabalhar no ramo `develop` (`git switch develop`).
 2. Rodar os testes: `npm test` (e `npm run e2e` para os de ponta a ponta). Para ver o app: `npm run build:dev` e `npm run serve` (abre em http://localhost:8000).
 3. Enviar ao GitHub (`git push`). Os testes rodam sozinhos; se passarem, o site de **teste** é atualizado.
-4. Conferir em `/dev/`. Estando bom, passar para produção: abrir um *Pull Request* de `dev` para `main` e aprovar.
+4. Conferir em `/dev/`. Estando bom, passar para produção: abrir um *Pull Request* de `develop` para `main` e aprovar.
    Os testes rodam de novo e, se passarem, a **produção** é atualizada.
 
 > O site só é publicado se **todos os testes passarem**. Se algo falhar, o site continua como estava.
