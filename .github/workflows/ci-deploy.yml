@@ -89,7 +89,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - uses: actions/setup-java@v4          # o emulador do Firestore (testes das regras de segurança) precisa de Java
+      - uses: actions/setup-java@v6          # o emulador do Firestore (testes das regras de segurança) precisa de Java
         with:
           distribution: temurin
           java-version: '21'
@@ -161,7 +161,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - uses: actions/setup-java@v4          # os emuladores do Firebase (Firestore) precisam de Java
+      - uses: actions/setup-java@v6          # os emuladores do Firebase (Firestore) precisam de Java
         with:
           distribution: temurin
           java-version: '21'
