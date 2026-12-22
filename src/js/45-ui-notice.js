@@ -18,6 +18,10 @@ const NOTICES={
     html:`<b>Não consegui gravar no arquivo.</b> Seus dados estão guardados nesta cópia do navegador. Baixe o CSV para garantir uma cópia.`}),
   'erro-arquivo':()=>({cls:'warn',acoes:[['Ir para Ajustes','ajustes'],['Entendi','dismiss']],
     html:`<b>Não consegui ler o seu arquivo.</b> ${esc(notice?.extra||'')} Você pode carregar outro arquivo em <b>Ajustes → 📥 Importar arquivo</b>.`}),
+  pendente:()=>({cls:'warn',acoes:[['Enviar agora','enviar-agora'],['Entendi','dismiss']],
+    html:`<b>Alterações pendentes neste aparelho.</b> Elas estão salvas aqui, mas ainda não foram enviadas para a nuvem (sem internet?). Enviamos sozinhos quando a internet voltar, mesmo que você esteja em outra tela. Evite apagar os dados do navegador antes disso.`}),
+  conflito:()=>({cls:'warn',acoes:[['Ver o que ficou guardado','ver-conflitos'],['Entendi','dismiss']],
+    html:`<b>${esc(notice?.extra||'Alguns')} item(ns) foram alterados em dois aparelhos.</b> Mantive a alteração mais recente de cada um e guardei a outra versão, para você conferir.`}),
 };
 function setNotice(tipo,extra){notice={tipo,extra};renderNotice()}
 /* limpa o aviso atual (ou só se o tipo começar com prefix) */
@@ -50,4 +54,12 @@ document.addEventListener('click',e=>{const b=e.target.closest?.('[data-na]');if
   else if(a==='perfil'){noticeClear();tab='perfil';render()}
   else if(a==='ajustes'){noticeClear();tab='aj';render()}
   else if(a==='autorizar')authorizeFile();
+  else if(a==='enviar-agora'){status('Salvando…');backend.voltou?.().then(()=>{if(!backend.pendente)snackbar('Tudo enviado para a nuvem.')})}
+  else if(a==='ver-conflitos'){noticeClear();mostrarConflitos()}
   else if(a==='baixar'){const ds=backend.store;(ds instanceof DeviceStore?ds:new DeviceStore('x')).downloadCsv(S)}});
+
+/* lista os valores que perderam a disputa entre dois aparelhos (ficam guardados na conta, os 30 mais recentes) */
+function mostrarConflitos(){const l=(S&&S.conflitos)||[];
+  const nome=c=>{const[cid,y,m]=String(c.chave||'').split('|'),cat=catById(cid);return cat?`${esc(cat.nome)} · ${MESES[+m]||''} ${esc(y||'')}`:esc(c.secao||c.chave||'')};
+  const linha=c=>`<li>${nome(c)}: ${c.valor&&c.valor.v!=null?`<b>${esc(R$(c.valor.v))}</b> ${esc(c.valor.d||'')}`:'versão anterior guardada'} <span class="sub">(${new Date(c.quando).toLocaleString('pt-BR')})</span></li>`;
+  return askChoice({titulo:'Versões que ficaram guardadas',texto:l.length?`<p>Estas versões perderam para uma alteração mais recente. Se quiser alguma, é só lançar de novo:</p><ul>${l.map(linha).join('')}</ul>`:'<p>Nada guardado.</p>',opcoes:[{id:'ok',label:'OK',cls:''}]})}

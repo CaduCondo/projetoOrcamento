@@ -16,7 +16,7 @@ const itens = (s, k) => (s.data[k] || { items: [] }).items;
 test('dados antigos (sem id) ganham id na 1ª vez, sem mudar nenhum valor', () => {
   const m = loadModel(), s = sampleState(m);
   const antes = JSON.stringify(Object.fromEntries(Object.entries(s.data).map(([k, c]) => [k, c.items.map(i => ({ v: i.v, d: i.d, ok: i.ok, info: i.info }))])));
-  const n = m.garantirIds(s);
+  const n = m.garantirIds(s, true);
   assert.equal(n, 8);
   const depois = JSON.stringify(Object.fromEntries(Object.entries(s.data).map(([k, c]) => [k, c.items.map(i => ({ v: i.v, d: i.d, ok: i.ok, info: i.info }))])));
   assert.equal(depois, antes);
@@ -26,7 +26,7 @@ test('dados antigos (sem id) ganham id na 1ª vez, sem mudar nenhum valor', () =
 
 test('lançamento copiado (mesmo id repetido) recebe id novo', () => {
   const m = loadModel(), s = sampleState(m);
-  m.garantirIds(s);
+  m.garantirIds(s, true);
   const c = s.data['sal|2026|0'].items; c.push({ ...c[0] });
   assert.equal(m.garantirIds(s), 1);
   assert.notEqual(c[0].id, c[2].id);
@@ -141,4 +141,21 @@ test('o serializador guarda exclusões, carimbos de seção e conflitos', () => 
   assert.deepEqual(J(volta.del), J(s.del));
   assert.deepEqual(J(volta.conflitos), J(s.conflitos));
   assert.equal(volta.data['sal|2026|0'].items[0].id, s.data['sal|2026|0'].items[0].id);
+});
+
+test('dados antigos nos dois aparelhos ganham os MESMOS ids: juntar não duplica', () => {
+  const m = loadModel(), x = sampleState(m), y = sampleState(m);
+  m.garantirIds(x, true); m.garantirIds(y, true);
+  const { estado } = m.mesclar(x, y, { desde: 0 });
+  const total = s => Object.values(s.data).reduce((t, c) => t + c.items.length, 0);
+  assert.equal(total(estado), total(x));
+});
+
+test('lançamentos NOVOS na mesma posição em dois aparelhos têm ids diferentes (não se confundem)', () => {
+  const { m, a, b } = par();
+  const ba = structuredClone(a), bb = structuredClone(b);
+  a.data['sal|2026|0'].items.push({ v: 1, d: 'novo-a', ok: true }); m.carimbar(a, ba, T0 + 10);
+  b.data['sal|2026|0'].items.push({ v: 2, d: 'novo-b', ok: true }); m.carimbar(b, bb, T0 + 20);
+  const { estado } = m.mesclar(a, b, { desde: T0, agora: T0 + 100 });
+  assert.deepEqual(J(itens(estado, 'sal|2026|0').map(i => i.d).sort()), ['', 'extra', 'novo-a', 'novo-b']);
 });

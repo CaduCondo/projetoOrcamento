@@ -11,17 +11,22 @@ const novoIdItem=()=>'i'+Date.now().toString(36)+Math.random().toString(36).slic
 const semM=i=>{const{m,...r}=i;return JSON.stringify(r)};
 const celulas=s=>Object.entries(s.data||{});
 
-/* dá identificador a todo lançamento que não tem (ou repetido por cópia). Devolve quantos ganharam. Não mexe em valores. */
-function garantirIds(s){const vistos=new Set();let n=0;
-  for(const[,c]of celulas(s))for(const i of c.items||[]){
-    if(!i.id||!ID_SEGURO.test(String(i.id))||vistos.has(i.id)){i.id=novoIdItem();n++}
-    vistos.add(i.id)}
+/* id de um lançamento ANTIGO (sem id): sai da célula e da posição, igual em todo aparelho — assim dois aparelhos que
+   ainda não tinham id dão o MESMO id ao mesmo lançamento e a junção não duplica nada */
+function idLegado(k,pos){let h=2166136261;for(const ch of k+'#'+pos){h^=ch.charCodeAt(0);h=Math.imul(h,16777619)}return 'L'+(h>>>0).toString(36)+pos.toString(36)}
+/* dá identificador a todo lançamento que não tem (ou repetido por cópia). Devolve quantos ganharam. Não mexe em valores.
+   legado=true: dados que já existiam antes desta regra (id igual em todo aparelho); false: lançamento NOVO (id único). */
+function garantirIds(s,legado=false){const vistos=new Set();let n=0;
+  for(const[k,c]of celulas(s))(c.items||[]).forEach((i,pos)=>{
+    if(!i.id){i.id=legado?idLegado(k,pos):novoIdItem();n++}
+    if(!ID_SEGURO.test(String(i.id))||vistos.has(i.id)){i.id=novoIdItem();n++}
+    vistos.add(i.id)});
   return n}
 
 /* Carimba o que mudou desde o retrato anterior (base): item novo ou alterado ganha m=agora; item que sumiu vira exclusão;
    seção (categorias, anos, saldos...) alterada ganha carimbo de seção. base=null: só garante os ids. */
 function carimbar(s,base,agora){
-  garantirIds(s);s.del??={};s.sm??={};
+  garantirIds(s,!base);s.del??={};s.sm??={};
   if(base){
     const antes=new Map();
     for(const[k,c]of celulas(base))for(const i of c.items||[])if(i.id)antes.set(i.id,{k,j:semM(i)});

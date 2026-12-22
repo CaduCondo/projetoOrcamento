@@ -25,7 +25,7 @@ const MAPA = [
   [/^src\/js\/(00-config|10-format|20-model-state|30-storage|36-backend|44-ui-util|45-ui-notice|46-ui-dialogs|70-events|99-boot)\.js$/, [TODAS]],
   [/^src\/index\.html$|^build\.py$|^src\/config\//, [TODAS]],
   [/^src\/js\/(27-model-password|31-backend-local|42-ui-login|47-ui-password)\.js$/, ['conta']],
-  [/^src\/js\/(32-backend-cloud|33-device-store|34-firestore-store|37-error-log|64-ui-storage-switch)\.js$/, ['conta', 'dados']],
+  [/^src\/js\/(32-backend-cloud|33-device-store|35-device-mirror|34-firestore-store|37-error-log|64-ui-storage-switch)\.js$/, ['conta', 'dados']],
   [/^src\/js\/(22-model-categories|24-model-schedule|61-ui-category-merge|62-ui-categories-panel|63-ui-category-dialog)\.js$/, ['categorias', 'ano']],
   [/^src\/js\/60-ui-combobox\.js$/, ['categorias', 'lancamentos']],
   [/^src\/js\/(21-model-calc|40-ui-money|50-view-month|52-dialog-cell)\.js$/, ['mes']],
