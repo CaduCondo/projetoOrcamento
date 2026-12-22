@@ -33,7 +33,7 @@ const MAPA = [
   [/^src\/js\/(29-model-rules|68-view-ledger)\.js$/, ['lancamentos']],
   [/^src\/js\/(29-model-carteira|54-view-patrimonio)\.js$/, ['carteira']],
   [/^src\/js\/(29-model-recorrentes|53-view-charts)\.js$/, ['relatorios']],
-  [/^src\/js\/(23-model-serialize|55-view-settings)\.js$/, ['dados']],
+  [/^src\/js\/(23-model-serialize|29-model-sync|55-view-settings)\.js$/, ['dados']],
   [/^src\/js\/51-view-year\.js$/, ['ano']],
   [/^src\/js\/(29-model-feedback|57-ui-feedback)\.js$/, ['feedback']],
   [/^src\/js\/(26-model-profile|41-ui-shell|43-ui-tooltip|48-ui-tour|56-view-profile|65-ui-admin)\.js$/, ['menu']],
