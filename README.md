@@ -21,10 +21,10 @@ Controle de orçamento pessoal em um único arquivo HTML, com login e dados na n
 
 ```mermaid
 flowchart LR
-  A[Push na dev] --> B[Testes unitários]
+  A[Push na develop] --> B[Testes unitários]
   B --> C[E2E no Chrome]
   C --> D[Publica /dev/]
-  D --> E[PR dev → main]
+  D --> E[PR develop → main]
   E --> F[Testes de novo]
   F --> G[Publica produção]
   G --> H[Confere o site publicado]

@@ -4,7 +4,7 @@ name: Segurança
 # Rodam em todo envio, em todo PR e toda segunda-feira. Resultados: aba Security do GitHub e e-mail de falha do GitHub.
 on:
   push:
-    branches: [main, dev]
+    branches: [main, develop]
   pull_request:
   schedule:
     - cron: '17 9 * * 1'
