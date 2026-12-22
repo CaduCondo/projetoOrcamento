@@ -219,3 +219,33 @@ Then('não vejo o botão de apagar meus dados da nuvem', async ({ page }) => { a
 Then('o banco não guarda mais o endereço do porteiro na conta de {string}', async ({ mem }, apelido) => {
   await expect.poll(async () => { const d = await banco.lerDoc(`users/${mem.pessoas[apelido].uid}/config/banco`); return d ? JSON.stringify(d) : ''; }).not.toContain('porteiro.exemplo');
 });
+
+/* ---------- nuvem E aparelho: fila sem internet e dois aparelhos ---------- */
+When('fico sem internet', async ({ page }) => { page.__esperaSemInternet = true; await page.context().setOffline(true); });
+When('a internet volta', async ({ page }) => { await page.context().setOffline(false); });
+When('lanço {string} de {string} na categoria {string} sem esperar o banco', async ({ page }, desc, valor, cat) => {
+  await ui.novoLancamento(page, desc, valor, 15, cat);
+  await page.evaluate(() => backend.flush());          // grava no aparelho; sem internet o envio fica na fila
+});
+Then('vejo o aviso de alterações pendentes neste aparelho', async ({ page }) => {
+  await expect(page.locator('#notice')).toContainText('Alterações pendentes neste aparelho');
+});
+Then('o aviso de alterações pendentes some', async ({ page }) => {
+  await expect(page.locator('#notice')).not.toContainText('Alterações pendentes neste aparelho');
+});
+Then('o banco ainda não tem o lançamento {string}', async ({ mem }, desc) => {
+  const anos = await banco.listar(`users/${mem.uid}/years`);
+  expect(anos.map(d => banco.campo(d, 'json')).join(' ')).not.toContain(desc);
+});
+Then('o banco passa a ter o lançamento {string}', async ({ mem }, desc) => {
+  await expect.poll(async () => (await banco.listar(`users/${mem.uid}/years`)).map(d => banco.campo(d, 'json')).join(' '), { timeout: 20_000 }).toContain(desc);
+});
+When('lanço {string} de {string} na categoria {string} no aparelho novo', async ({ mem }, desc, valor, cat) => {
+  await ui.novoLancamento(mem.aparelho2, desc, valor, 16, cat);
+  await mem.aparelho2.evaluate(() => backend.flush());
+});
+When('o primeiro aparelho confere a nuvem', async ({ page }) => { await page.evaluate(() => backend.voltou()); });
+Then('o lançamento {string} continua na nuvem', async ({ mem }, desc) => {
+  const anos = await banco.listar(`users/${mem.uid}/years`);
+  expect(anos.map(d => banco.campo(d, 'json')).join(' ')).toContain(desc);
+});
