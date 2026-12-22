@@ -431,3 +431,8 @@ Pedido do dono (14/12/2026): parou de querer o e-mail "Re: [CaduCondo/projetoOrc
 ### 5.51 App para as lojas: pesquisa e plano (issue #13)
 **Pedido:** pesquisar empacotar o site com Capacitor (Android/iOS) para ter acesso real a arquivos no celular.
 **Decisão:** entregue só o **plano** em [APP-LOJAS.md](APP-LOJAS.md); nada pago nem criado. Recomendação: seguir com o PWA e, se o dono quiser, fazer um `.apk` de teste (R$ 0) antes de qualquer conta de loja. iPhone fica por último (Mac + US$ 99/ano).
+
+### 5.52 Apagar todos os meus dados da nuvem (issue #126)
+**Pedido do dono (22/12/2026):** "isso deveria ser possível fazer também no sistema: se o usuário escolheu o banco de dados e quer limpar todos os dados dele; quando escolhe o arquivo no dispositivo, não precisaria".
+**Decisão:** botão "🗑 Apagar todos os meus dados" em Ajustes, só para quem guarda na nuvem, em qualquer ambiente (RN-47). Antes oferece baixar o backup; confirma digitando APAGAR. Depois o app volta ao começo. O botão "Zerar meus dados" de teste continua só fora da produção.
+- Testes: 3 cenários da nuvem em `e2e/nuvem/features/01-conta-e-dados.feature` (apaga e outra conta fica intacta, sem APAGAR nada some, botão só para quem usa nuvem) + 3 mutações `nuvem:`.

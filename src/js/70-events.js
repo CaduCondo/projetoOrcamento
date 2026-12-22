@@ -117,6 +117,7 @@ const CLIQUES=[
   ['[data-import]',()=>ImportDialog.open()],
   ['[data-bank]',()=>BankDialog.open()],
   ['[data-reset]',zerarDados],
+  ['[data-wipecloud]',apagarMeusDadosNuvem],
   ['[data-errdel]',marcarErroResolvido],
   ['[data-errclear]',apagarTodosOsErros],
   ['[data-fbdel]',marcarFeedbackLido],
@@ -147,3 +148,18 @@ async function zerarDados(){if(ENV==='prod'||readOnly)return;
   const v=await askText('Zerar todos os dados?','Isto apaga tudo desta conta de teste. Digite APAGAR para confirmar','');
   if(v!=='APAGAR')return v&&avisar('Nada foi apagado: era preciso digitar APAGAR.');
   S=blank();initSelection();save();render();snackbar('Dados zerados. A conta voltou ao começo.')}
+
+/* Quem guarda na NUVEM pode apagar tudo o que é dele no banco (vale também em produção; quem usa arquivo no aparelho não precisa).
+   Três cuidados: oferece o backup antes, exige digitar APAGAR e só mexe nos dados da própria conta (as regras do banco também impedem o resto). */
+async function apagarMeusDadosNuvem(){
+  if(readOnly||!backend.isCloud||!(backend.store instanceof FirestoreStore))return;
+  const ch=await askChoice({titulo:'Apagar todos os seus dados da nuvem?',texto:'<p>Isto apaga <b>todos</b> os seus lançamentos, categorias e automações do banco. Não dá para desfazer.</p><p>Quer baixar um backup antes?</p>',
+    opcoes:[{id:'bk',label:'⬇ Baixar backup e continuar',cls:''},{id:'seguir',label:'Continuar sem baixar',cls:'sec'},{id:'',label:'Cancelar',cls:'dan'}]});
+  if(!ch)return;
+  if(ch==='bk')exportBackup();
+  const v=await askText('Confirmar: apagar tudo?','Digite APAGAR para confirmar','');
+  if(v!=='APAGAR')return v&&avisar('Nada foi apagado: era preciso digitar APAGAR.');
+  try{await backend.flush();await backend.store.deleteAll()}
+  catch(e){return avisar('Não consegui apagar agora ('+(e.code||e.message)+'). Seus dados continuam como estavam.')}
+  S=blank();initSelection();save();await backend.flush();render();
+  snackbar('Pronto! Seus dados foram apagados da nuvem. O app voltou ao começo.')}
