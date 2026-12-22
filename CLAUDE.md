@@ -13,6 +13,13 @@ Repositório (público): https://github.com/CaduCondo/projetoOrcamento · pasta 
 
 ## O processo, do pedido até a produção
 
+### 0. Regra de ouro do dono (22/12/2026): tudo que ele pede vira issue, e eu rodo o ciclo inteiro
+- **SEMPRE** que o Cadu pedir qualquer coisa, dividir o pedido em **issues** (uma por entrega, pequenas) antes de mexer no código.
+- **Eu priorizo** as issues (`P0`–`P3`) pela melhor ordem de implementação, analisando **requisitos, risco, dificuldade** e dependências entre elas. Registrar o motivo da ordem na issue ou em `docs/PEDIDOS-E-DECISOES.md`.
+- **Eu entro no laço e atendo as issues uma a uma**, sem esperar ele mandar cada passo: pegar a issue → ler → analisar → desenvolver (teste primeiro) → implementar → testar → subir para `develop` → testar em `/dev/` → subir para produção (PR `develop` → `main`) → testar em produção → **relatório final**.
+- **Relatório final** (por issue ou por lote): em português simples, com o padrão do e-mail do CI (resultado, o que mudou para o usuário, testes, evidências, commits) **e um comparativo de performance** (tempo do CI e dos testes contra a rodada anterior, tamanho do pacote, se algo ficou mais lento ou mais rápido).
+- **CI: só 1 e-mail por ciclo**, no fim, de aprovação ou de reprovação (um por execução de DEV/PROD, só da última rodada; nunca de PR). Não criar outro aviso. Vercel **não** envia relatório (este projeto não usa Vercel).
+
 ### 1. Toda ideia, melhoria ou bug vira uma issue no quadro (Kanban) do GitHub
 Antes de escrever código, **registrar** o pedido: https://github.com/CaduCondo/projetoOrcamento/issues (regras completas em `docs/KANBAN.md`).
 
