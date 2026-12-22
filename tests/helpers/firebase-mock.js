@@ -49,6 +49,16 @@ function install(w, db) {
   });
   const firestore = {
     collection: n => ref(n),
+    async runTransaction(fn) {
+      const ops = [];
+      await fn({ get: r => r.get(), set: (r, d) => ops.push(['set', r.path, d]), delete: r => ops.push(['delete', r.path]) });
+      if (db.fail) throw { code: 'unavailable' };
+      for (const [t, p, d] of ops) {
+        if (t === 'set') db.docs[p] = JSON.parse(JSON.stringify(d)); else delete db.docs[p];
+        if (p.startsWith('users/')) db.dataWrites.push(t + ':' + p);
+      }
+      db.commits++; db.lastOps = ops.map(o => o[0] + ':' + o[1]);
+    },
     batch() {
       const ops = [];
       return {

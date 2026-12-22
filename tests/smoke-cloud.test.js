@@ -91,12 +91,15 @@ test('nuvem: falha de rede mostra aviso e recupera sozinha', async () => {
   const c = app.ev("S.cats.find(c=>c.nome==='Mercado').id");
   db.fail = true;
   app.ev(`ens('${c}',${y},${m}).items.push({v:5,d:'x',ok:true})`); app.ev('save()');
-  await app.waitFor(() => /Erro ao salvar/.test(app.$('#toast').textContent), 3000, 'aviso de erro');
-  assert.equal(db.docs[`users/uid1/years/${y}`], undefined, 'nada foi gravado durante a falha');
+  await app.waitFor(() => /Salvo neste aparelho/.test(app.$('#toast').textContent), 3000, 'aviso de que ficou só no aparelho');
+  assert.match(app.$('#notice').textContent, /Alterações pendentes neste aparelho/, 'avisa que há fila');
+  assert.equal(db.docs[`users/uid1/years/${y}`], undefined, 'nada foi gravado no banco durante a falha');
+  assert.ok(app.ev("localStorage.getItem('orc-espelho-uid1')").includes('"pendente":true'), 'mas está guardado neste aparelho');
   db.fail = false;
-  await app.ev('backend.flush()');
+  await app.ev('backend.voltou()');
   assert.ok(db.docs[`users/uid1/years/${y}`], 'gravou ao voltar a conexão');
-  assert.match(app.$('#toast').textContent, /Salvo/);
+  assert.match(app.$('#toast').textContent, /Salvo ✓/);
+  assert.equal(app.$('#notice').textContent.trim(), '', 'o aviso de fila some');
   app.close();
 });
 
@@ -131,4 +134,94 @@ test('ambientes: DEV mostra a faixa de teste e título [TESTE]; PROD não', asyn
   assert.equal(prod.ev('ENV'), 'prod');
   assert.equal(prod.ev('FBCFG.projectId'), 'gerenciarorcamento');
   prod.close();
+});
+
+
+/* ---- nuvem E aparelho (#135, #136): fila offline, outro aparelho, dados antigos ---- */
+const lancar = (app, c, y, m, v, d) => app.ev(`ens('${c}',${y},${m}).items.push({v:${v},d:'${d}',ok:true})`);
+const itensNuvem = (db, y) => Object.values(JSON.parse(db.docs[`users/uid1/years/${y}`].json)).flatMap(c => c.items);
+
+test('nuvem+aparelho: sem internet fica na fila, sobrevive a fechar o app e sobe sozinho na próxima abertura', async () => {
+  const db = createDb(); const a = abrir(db); await criarConta(a);
+  const y = a.ev('selY'), m = a.ev('selM'), c = a.ev("S.cats.find(c=>c.nome==='Mercado').id");
+  await a.waitFor(() => db.docs['users/uid1/meta/main'], 3000, 'meta');
+  db.fail = true; lancar(a, c, y, m, 42, 'offline'); a.ev('save()');
+  await a.waitFor(() => /Salvo neste aparelho/.test(a.$('#toast').textContent), 3000, 'ficou no aparelho');
+  const espelho = a.ev("localStorage.getItem('orc-espelho-uid1')");
+  a.close();
+  assert.equal(db.docs[`users/uid1/years/${y}`], undefined, 'o banco não recebeu nada');
+  db.fail = false;
+  const b = openApp({ html: htmlProd, setup: w => { install(w, db); w.localStorage.setItem('orc-espelho-uid1', espelho); } });     // mesmo aparelho, app aberto de novo
+  await b.waitFor(() => b.ev('user') === EMAIL && b.$('[data-usecat]'), 4000, 'abriu já logado');
+  await b.waitFor(() => db.docs[`users/uid1/years/${y}`], 3000, 'subiu a fila');
+  assert.ok(itensNuvem(db, y).some(i => i.v === 42 && i.d === 'offline'));
+  assert.equal(b.ev(`V('${c}',${y},${m},'real')`), 42);
+  b.close();
+});
+
+test('nuvem+aparelho: dois aparelhos mexendo em itens diferentes: nada se perde nem duplica', async () => {
+  const db = createDb(); const a = abrir(db); await criarConta(a);
+  const y = a.ev('selY'), m = a.ev('selM'), c = a.ev("S.cats.find(c=>c.nome==='Mercado').id");
+  lancar(a, c, y, m, 10, 'do-a'); a.ev('save()'); await a.ev('backend.flush()');
+  const b = abrir(db); await b.waitFor(() => b.ev('user') === EMAIL && b.$('[data-usecat]'), 4000, 'b abriu');
+  lancar(b, c, y, m, 20, 'do-b'); b.ev('save()'); await b.ev('backend.flush()');
+  lancar(a, c, y, m, 30, 'do-a2'); a.ev('save()'); await a.ev('backend.flush()');      // a ainda não tinha visto o do b: junta, não sobrescreve
+  const ds = itensNuvem(db, y).map(i => i.d).sort();
+  assert.deepEqual(ds, ['do-a', 'do-a2', 'do-b'], 'os três lançamentos estão no banco, sem duplicar');
+  assert.equal(a.ev(`V('${c}',${y},${m},'real')`), 60, 'o aparelho a já mostra os três');
+  a.close(); b.close();
+});
+
+test('nuvem+aparelho: o mesmo item mudado nos dois aparelhos: vence o mais recente, o outro fica guardado e avisa', async () => {
+  const db = createDb(); const a = abrir(db); await criarConta(a);
+  const y = a.ev('selY'), m = a.ev('selM'), c = a.ev("S.cats.find(c=>c.nome==='Mercado').id");
+  lancar(a, c, y, m, 10, 'disputa'); a.ev('save()'); await a.ev('backend.flush()');
+  const b = abrir(db); await b.waitFor(() => b.ev('user') === EMAIL && b.$('[data-usecat]'), 4000, 'b abriu');
+  const alvo = '[...Object.values(S.data).flatMap(c=>c.items)].find(i=>i.d==="disputa")';
+  await new Promise(r => setTimeout(r, 30));      // carimbos de hora diferentes
+  b.ev(`${alvo}.v=77`); b.ev('save()'); await b.ev('backend.flush()');                 // b muda e envia
+  await new Promise(r => setTimeout(r, 30));
+  a.ev(`${alvo}.v=55`); a.ev('save()'); await a.ev('backend.flush()');                 // a (sem ter visto) muda o mesmo item depois
+  assert.equal(itensNuvem(db, y).find(i => i.d === 'disputa').v, 55, 'vence quem mudou por último');
+  assert.equal(a.ev('S.conflitos.length'), 1, 'a outra versão ficou guardada');
+  assert.equal(a.ev('S.conflitos[0].valor.v'), 77);
+  assert.match(a.$('#notice').textContent, /alterados em dois aparelhos/);
+  a.close(); b.close();
+});
+
+test('nuvem+aparelho: apagar em um aparelho também apaga no outro', async () => {
+  const db = createDb(); const a = abrir(db); await criarConta(a);
+  const y = a.ev('selY'), m = a.ev('selM'), c = a.ev("S.cats.find(c=>c.nome==='Mercado').id");
+  lancar(a, c, y, m, 10, 'apagar-me'); lancar(a, c, y, m, 5, 'fica'); a.ev('save()'); await a.ev('backend.flush()');
+  const b = abrir(db); await b.waitFor(() => b.ev('user') === EMAIL && b.$('[data-usecat]'), 4000, 'b abriu');
+  b.ev(`ens('${c}',${y},${m}).items=ens('${c}',${y},${m}).items.filter(i=>i.d!=='apagar-me')`); b.ev('save()'); await b.ev('backend.flush()');
+  await a.ev('backend.voltou()');
+  assert.deepEqual(itensNuvem(db, y).map(i => i.d), ['fica']);
+  assert.equal(a.ev(`V('${c}',${y},${m},'real')`), 5, 'sumiu no aparelho a também');
+  a.close(); b.close();
+});
+
+test('nuvem+aparelho: dados antigos (sem id) abrem iguais, ganham id e os totais não mudam', async () => {
+  const db = createDb();
+  const antigo = { anos: [2026], saldoIni: {}, saldos: [], dividas: [], bens: [], autos: [], cats: [{ id: 'm1', tipo: 'pagar', nome: 'Mercadinho', dia: null }],
+    data: { 'm1|2026|0': { items: [{ v: 100, d: 'a', ok: true }, { v: 23.5, d: 'b', ok: false }] } } };
+  const { serializeState } = require('./helpers/model').loadModel();
+  const ser = serializeState(antigo);
+  db.docs['users/uid1/meta/main'] = { json: ser.meta }; db.docs['users/uid1/years/2026'] = { json: ser.years['2026'] };
+  db.users[EMAIL] = { uid: 'uid1', email: EMAIL, pw: SENHA };
+  const a = abrir(db); await a.waitFor(() => a.$('#lf'), 3000, 'login');
+  a.type('#lem', EMAIL); a.type('#lpw', SENHA); a.submit('#lf');
+  await a.waitFor(() => a.ev('user') === EMAIL && a.ev('S'), 4000, 'entrou');
+  await a.waitFor(() => itensNuvem(db, 2026).every(i => i.id), 3000, 'ids gravados');
+  assert.deepEqual(itensNuvem(db, 2026).map(i => [i.v, i.d, i.ok]), [[100, 'a', true], [23.5, 'b', false]], 'valores intactos');
+  a.close();
+});
+
+test('nuvem+aparelho: sair sem fila apaga a cópia do aparelho; com fila, mantém', async () => {
+  const db = createDb(); const a = abrir(db); await criarConta(a);
+  await a.waitFor(() => db.docs['users/uid1/meta/main'], 3000, 'meta');
+  assert.ok(a.ev("localStorage.getItem('orc-espelho-uid1')"), 'há cópia no aparelho');
+  await a.ev('backend.logout()'); await a.waitFor(() => a.$('#lf'), 3000, 'saiu');
+  assert.equal(a.ev("localStorage.getItem('orc-espelho-uid1')"), null, 'sem fila: nada fica no aparelho');
+  a.close();
 });

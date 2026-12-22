@@ -439,3 +439,10 @@ Pedido do dono (14/12/2026): parou de querer o e-mail "Re: [CaduCondo/projetoOrc
 
 ## Três ambientes com endereço fixo (22/12/2026)
 Pedido do dono: "gerenciar prod, develop e localhost com URLs fixas". Decisão: produção `/` (main), teste `/dev/` (develop, faixa laranja) e local `http://localhost:8000` (aba `[LOCAL]`). Sem custo e sem mexer em dados/segredos; passo a passo do Windows no README.
+
+## Dados no aparelho E na nuvem, juntando por registro (22/12/2026)
+**Pedido do dono:** a escolha "banco OU aparelho" deve virar "banco E aparelho": salvar nos dois; se um aparelho ficou sem internet, a alteração fica guardada e sobe quando a internet voltar, mesmo sem abrir o app; ao abrir em outro aparelho, vale sempre o mais atualizado.
+**Decisões** (combinadas com o dono): comparar **por registro** e não pelo arquivo todo; vence a alteração mais recente de cada item; apagar vira registro de exclusão; hora do **servidor** (cabeçalho `Date` do próprio site, sem mudar as regras do banco); conflito no mesmo item: vence o mais recente, o outro valor fica guardado e o app avisa; aviso "alterações pendentes neste aparelho".
+**Issues e ordem (por risco e dependência):** #137 dados antigos sem perda (P0, base de tudo) → #133 juntar por registro → #134 hora do servidor → #135 aparelho E nuvem com fila → #136 conflitos → #138 envio com o app fechado (P3, adiado).
+**Limite de plataforma (honesto):** enviar com o app **fechado** depende do navegador: só Android/Chrome com o app instalado (Background Sync); no iPhone/Safari não existe, sobe na próxima abertura. Isso fica na #138 e **não** foi feito neste ciclo: precisa rodar o login do Firebase dentro do service worker.
+**Regras:** RN-47 a RN-50. **Testes:** `tests/sync.test.js` (14), 6 em `tests/smoke-cloud.test.js`, 2 cenários em `e2e/nuvem/features/06-sincronizacao.feature` e 4 mutações `nuvem:` provadas.
