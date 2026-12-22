@@ -436,3 +436,6 @@ Pedido do dono (14/12/2026): parou de querer o e-mail "Re: [CaduCondo/projetoOrc
 **Pedido do dono (22/12/2026):** "isso deveria ser possível fazer também no sistema: se o usuário escolheu o banco de dados e quer limpar todos os dados dele; quando escolhe o arquivo no dispositivo, não precisaria".
 **Decisão:** botão "🗑 Apagar todos os meus dados" em Ajustes, só para quem guarda na nuvem, em qualquer ambiente (RN-47). Antes oferece baixar o backup; confirma digitando APAGAR. Depois o app volta ao começo. O botão "Zerar meus dados" de teste continua só fora da produção.
 - Testes: 3 cenários da nuvem em `e2e/nuvem/features/01-conta-e-dados.feature` (apaga e outra conta fica intacta, sem APAGAR nada some, botão só para quem usa nuvem) + 3 mutações `nuvem:`.
+
+## Três ambientes com endereço fixo (22/12/2026)
+Pedido do dono: "gerenciar prod, develop e localhost com URLs fixas". Decisão: produção `/` (main), teste `/dev/` (develop, faixa laranja) e local `http://localhost:8000` (aba `[LOCAL]`). Sem custo e sem mexer em dados/segredos; passo a passo do Windows no README.

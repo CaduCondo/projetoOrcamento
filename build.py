@@ -86,6 +86,9 @@ def build(env, out, vendor=True):
     html = html.replace('<!--FBSDK-->', sdk).replace('/*APP*/', js.replace('</script>', '<\\/script>'))
     if env == 'dev':
         html = html.replace('<title>Meu Orçamento</title>', '<title>[TESTE] Meu Orçamento</title>')
+    if env == 'local':
+        # No computador do dono: a aba mostra [LOCAL] para não confundir com teste ou produção (sem mexer no layout)
+        html = html.replace('<title>Meu Orçamento</title>', '<title>[LOCAL] Meu Orçamento</title>')
     if env != 'prod' or CSP_PROD:
         html = html.replace('<meta charset="utf-8">', '<meta charset="utf-8">\n<meta http-equiv="Content-Security-Policy" content="' + politica_de_conteudo(env, html) + '">', 1)
     os.makedirs(os.path.dirname(out) or '.', exist_ok=True)
