@@ -82,7 +82,7 @@ Quem programa (você pode pedir ao Claude) segue sempre este caminho:
 6. Se algo der errado na produção: reverter o *merge* (`git revert`) e enviar — os testes e a publicação rodam de novo.
 
 ## 6. Rodar o sistema e os testes no seu computador
-Precisa de Node.js 22 e Python 3 (e Java 21+ só para `npm run test:rules`).
+Precisa de Node.js 22 e Python 3 (e Java 25+ só para `npm run test:rules`).
 ```
 npm install          # uma vez
 npm test             # roda todos os testes (leva ~6 segundos)

@@ -92,7 +92,7 @@ jobs:
       - uses: actions/setup-java@v6          # o emulador do Firestore (testes das regras de segurança) precisa de Java
         with:
           distribution: temurin
-          java-version: '21'
+          java-version: '25'
       - run: npm ci
       - run: npm test
       - name: Regras de segurança do banco (emulador do Firebase)
@@ -164,7 +164,7 @@ jobs:
       - uses: actions/setup-java@v6          # os emuladores do Firebase (Firestore) precisam de Java
         with:
           distribution: temurin
-          java-version: '21'
+          java-version: '25'
       - run: npm ci
       - name: Versão do Playwright (para o cache do navegador)
         id: pw
