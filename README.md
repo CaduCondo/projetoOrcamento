@@ -30,10 +30,27 @@ flowchart LR
   G --> H[Confere o site publicado]
 ```
 
-| Ambiente | Endereço |
-|---|---|
-| Produção | https://caducondo.github.io/projetoOrcamento/ |
-| Teste (dev) | https://caducondo.github.io/projetoOrcamento/dev/ |
+Os 3 ambientes (cada um com endereço fixo):
+
+| Ambiente | Endereço | Dados | Como saber qual é |
+|---|---|---|---|
+| **Produção** (uso real) | https://caducondo.github.io/projetoOrcamento/ | Firebase `gerenciarorcamento` | sem faixa; aba "Meu Orçamento" |
+| **Teste (develop)** | https://caducondo.github.io/projetoOrcamento/dev/ | Firebase `gerenciarorcamento-dev` (banco separado) | faixa laranja "AMBIENTE DE TESTE"; aba "[TESTE]" |
+| **Local** (seu computador) | http://localhost:8000 | só neste navegador, sem nuvem | aba "[LOCAL]" |
+
+Produção sai da branch `main`; o teste sai da `develop` (cada envio publica sozinho).
+
+### Como subir o localhost no Windows (passo a passo)
+
+Faça uma vez só: instale o [Python](https://www.python.org/downloads/) (marque "Add python.exe to PATH") e o [Node.js](https://nodejs.org/) (versão LTS).
+
+1. Abra a pasta do projeto no Explorador (`C:\Users\debor\Documents\automacao\projetoOrcamento`), clique na barra de endereço, digite `powershell` e aperte Enter.
+2. Só na primeira vez: `npm install`
+3. Sempre que quiser ver o app: `python build.py --env local` e depois `npm run serve`
+4. Abra no navegador: **http://localhost:8000** (a aba deve mostrar "[LOCAL]").
+5. Para parar: volte ao PowerShell e aperte `Ctrl + C`.
+
+Se mudou algum arquivo em `src/`, repita o passo 3 (primeiro comando) e recarregue a página. Os dados do localhost ficam só no seu navegador e não aparecem em teste nem em produção.
 
 Para desenvolver, testar e publicar: veja [docs/DESENVOLVIMENTO.md](docs/DESENVOLVIMENTO.md).
 
