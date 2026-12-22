@@ -3,18 +3,19 @@
   "run": "50710376236",
   "numero": 229,
   "sha": "e439fce29ad7683a5156a7cc0179e66c3f16e8c9",
-  "data": "2026-12-21T01:56:10.254Z",
-  "passou": false,
-  "total": 182,
+  "data": "2026-12-22T06:01:20.405Z",
+  "passou": true,
+  "total": 101279,
   "etapas": {
    "smoke": 36,
-   "nuvem": 57,
-   "testes": 52,
    "e2e": 127,
-   "publicar": 2
+   "testes": 52,
+   "publicar": 41,
+   "nuvem": 57,
+   "conferir": 51
   },
-  "aprovados": 90,
-  "cenarios": 90,
+  "aprovados": 93,
+  "cenarios": 93,
   "tempos": {
    "e2e|Criar a conta e continuar logada depois de recarregar a página": 2180,
    "e2e|Sair e entrar de novo; senha errada é recusada e a certa abre os mesmos dados": 3919,
@@ -105,7 +106,10 @@
    "nuvem|Uma pessoa não lê nem altera os dados de outra, e não vira administradora": 3768,
    "nuvem|O administrador vê os dados das pessoas só para ler, e quem não é administrador nem vê a lista": 5311,
    "nuvem|Informei o endereço no computador e ele já vem preenchido no aparelho novo": 4436,
-   "nuvem|Uma pessoa envia feedback, não consegue ler de volta, e o administrador lê em Ajustes": 4391
+   "nuvem|Uma pessoa envia feedback, não consegue ler de volta, e o administrador lê em Ajustes": 4391,
+   "publicado|o site no ar é exatamente a versão que passou nos testes": 265,
+   "publicado|a página abre, mostra o login, usa o Firebase certo e não gera erro": 531,
+   "publicado|ciclo real: conta de teste cria, lança, recarrega e é totalmente apagada": 10826
   }
  }
 ]
