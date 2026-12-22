@@ -4,7 +4,7 @@ name: Segurança
 # Rodam em todo envio, em todo PR e toda segunda-feira. Resultados: aba Security do GitHub e e-mail de falha do GitHub.
 on:
   push:
-    branches: [main, dev]
+    branches: [main, develop]
   pull_request:
   schedule:
     - cron: '17 9 * * 1'
@@ -23,11 +23,11 @@ jobs:
       actions: read
     steps:
       - uses: actions/checkout@v7
-      - uses: github/codeql-action/init@v3
+      - uses: github/codeql-action/init@v4
         with:
           languages: javascript-typescript
           queries: security-and-quality
-      - uses: github/codeql-action/analyze@v3
+      - uses: github/codeql-action/analyze@v4
         with:
           category: /language:javascript
 

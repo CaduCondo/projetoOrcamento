@@ -1,4 +1,4 @@
-/* Depois de cada execução do CI num ambiente (push em dev = DEV, push em main = PROD), UMA vez só:
+/* Depois de cada execução do CI num ambiente (push em develop = DEV, push em main = PROD), UMA vez só:
    1) abre uma issue `bug` para cada cenário que reprovou (sem duplicar), com o passo a passo, a massa usada e as fotos;
    2) quando o cenário volta a passar, marca a issue como `done` (sem comentar: cada comentário vira e-mail);
    3) produção publicada: o que estava `done` vira `em-producao` e fecha;
