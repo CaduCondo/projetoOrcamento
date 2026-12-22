@@ -40,6 +40,11 @@ MUTACOES = [
     ('src/css/theme.css', '  table.mes{table-layout:fixed}\n', '  table.mes{table-layout:fixed}\n  main{min-width:600px}\n', 'cabe na largura de um celular'),
     ('src/js/70-events.js', 'l.hidden=!abrir;', 'l.hidden=false;', 'O menu fecha com Esc'),
     # Apagar meus dados da nuvem (#126)
+    # Nuvem E aparelho: fila sem internet e dois aparelhos (#135 #136)
+    ('src/js/32-backend-cloud.js', "falta enviar à nuvem');setNotice('pendente')}", "falta enviar à nuvem')}", 'nuvem:Sem internet o lançamento fica pendente'),
+    ('src/js/32-backend-cloud.js', "addEventListener('online',()=>this.voltou());", "", 'nuvem:Sem internet o lançamento fica pendente'),
+    ('src/js/32-backend-cloud.js', "r=mesclar(S,remoto,", "r=mesclar(S,S,", 'nuvem:Dois aparelhos lançando coisas diferentes'),
+    ('src/js/34-firestore-store.js', "!==o.visto)", "===null)", 'nuvem:Dois aparelhos lançando coisas diferentes'),
     ('src/js/70-events.js', "await backend.store.deleteAll()}", "await 0}", 'nuvem:Apagar todos os meus dados do banco'),
     ('src/js/70-events.js', "if(v!=='APAGAR')return v&&avisar('Nada foi apagado: era preciso digitar APAGAR.');\n  try{await backend.flush()", "try{await backend.flush()", 'nuvem:Sem digitar APAGAR nada'),
     ('src/js/55-view-settings.js', "storesInCloud(profile||defaultProfile())&&!readOnly?`<div class=\"panel\" id=\"wipep\"", "!readOnly?`<div class=\"panel\" id=\"wipep\"", 'nuvem:O botão de apagar a nuvem só aparece'),

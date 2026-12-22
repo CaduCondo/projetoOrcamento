@@ -95,12 +95,14 @@ class CloudBackend {
       if(JSON.stringify(S)!==antes)render()}
     else this.pendente=true;
     await this.store.write(S);this.enviado()}
+  /* uma coisa de cada vez falando com o banco (duas transações no mesmo documento se atropelam) */
+  naFila(fn){const r=this.chain.then(fn);this.chain=r.catch(()=>{});return r}
   async medirRelogio(){try{const t0=Date.now(),r=await fetch(location.href.split('#')[0],{method:'HEAD',cache:'no-store'}),t1=Date.now();ajustarRelogio(r.headers.get('date'),t0,t1)}catch{}}
   /* a internet voltou ou a pessoa voltou para o app: manda o que está na fila e traz o que mudou em outros aparelhos */
   async voltou(){if(!this.uid||!S||readOnly||!(this.store instanceof FirestoreStore)||this.sincronizando)return;
     if(document.querySelector('dialog[open]'))return;       // não troca os dados debaixo de uma janela aberta
     if(!this.pendente&&Date.now()-(this.ultimaSync||0)<30000)return;       // voltou rápido: não precisa ler o banco de novo
-    this.sincronizando=true;try{await this.medirRelogio();await this.sincronizar();this.ultimaSync=Date.now()}catch(e){if(this.pendente)this.marcarPendente()}finally{this.sincronizando=false}}
+    this.sincronizando=true;try{await this.medirRelogio();await this.naFila(()=>this.sincronizar());this.ultimaSync=Date.now()}catch(e){if(this.pendente)this.marcarPendente()}finally{this.sincronizando=false}}
 
   /* abre os dados juntando o que está neste aparelho com o que está no banco (nada some). Sem internet, abre o do aparelho. */
   async abrirNuvemEAparelho(){
@@ -136,7 +138,7 @@ class CloudBackend {
       if(!perfilOk)setNotice('regras');
       else if(shouldRemind(profile,true)&&!notice)setNotice('perfil');
       loginMode='in';initSelection();render();
-      if(this.store instanceof FirestoreStore){this.pendente=true;await this.enviar()}      // 1º acesso, dados antigos (ganham id) ou fila de antes: envia (se nada mudou, não grava nada)
+      if(this.store instanceof FirestoreStore){this.pendente=true;await this.naFila(()=>this.enviar())}      // 1º acesso, dados antigos (ganham id) ou fila de antes: envia (se nada mudou, não grava nada)
     }catch(e){console.error(e);S=null;
       document.getElementById('app').innerHTML=`<div class="login"><h2>Não foi possível carregar</h2><p class="sub">${esc(e.code||e.message)}</p><p class="sub">Verifique a internet e as regras do Firestore.</p><button class="btn" onclick="location.reload()">Tentar de novo</button> <button class="btn dan" style="margin-top:8px" onclick="backend.auth.signOut()">Sair</button></div>`}}
 
