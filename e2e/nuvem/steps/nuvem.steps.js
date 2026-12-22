@@ -186,3 +186,36 @@ Then('em Feedback recebido aparece {string} de {string}', async ({ page, mem }, 
   await expect(linha).toHaveCount(1);
   await expect(linha.locator('.fbtexto')).toHaveText(texto);
 });
+
+/* ---------- apagar meus dados da nuvem (#126) ---------- */
+When('peço para apagar todos os meus dados da nuvem e digito {string}', async ({ page }, palavra) => {
+  if (await page.locator('dialog[open]').count()) await page.keyboard.press('Escape');   // fecha a janela que ficou aberta (ex.: Buscar do banco)
+  await ui.irPara(page, 'ajustes');
+  await page.click('[data-wipecloud]');
+  await page.locator('#dlg4 [data-ch="seguir"]').click();          // "Continuar sem baixar" (o backup tem cenário próprio)
+  const campo = page.locator('#atx'); await expect(campo).toBeFocused();
+  await campo.fill(palavra); await page.locator('#dlg4 [data-ch="ok"]').click();
+  if (palavra !== 'APAGAR') { await expect(page.locator('#dlg4')).toContainText('Nada foi apagado'); await page.locator('#dlg4 [data-ch="ok"]').click(); }
+  else await expect(page.locator('#snack, .snackbar').first()).toContainText('foram apagados');
+});
+Then('o banco não guarda mais o lançamento {string} na conta de {string}', async ({ mem }, desc, apelido) => {
+  const anos = await banco.listar(`users/${mem.pessoas[apelido].uid}/years`);
+  expect(anos.map(d => banco.campo(d, 'json')).join(' ')).not.toContain(desc);
+});
+Then('o banco ainda guarda o lançamento {string} na conta de {string}', async ({ mem }, desc, apelido) => {
+  const anos = await banco.listar(`users/${mem.pessoas[apelido].uid}/years`);
+  expect(anos.map(d => banco.campo(d, 'json')).join(' ')).toContain(desc);
+});
+Then('o app está sem lançamentos', async ({ page }) => {
+  await ui.irPara(page, 'mês'); await ui.alternarVisao(page, 'lanc');
+  await expect(page.locator('.lrow')).toHaveCount(0);
+});
+When('abro Ajustes de quem guarda na nuvem', async ({ page }) => { await ui.irPara(page, 'ajustes'); });
+Then('vejo o botão de apagar meus dados da nuvem', async ({ page }) => { await expect(page.locator('[data-wipecloud]')).toBeVisible(); });
+When('passo a guardar os dados só no aparelho', async ({ page }) => {
+  await page.evaluate(() => { profile.storage = 'local'; render(); });
+});
+Then('não vejo o botão de apagar meus dados da nuvem', async ({ page }) => { await expect(page.locator('[data-wipecloud]')).toHaveCount(0); });
+Then('o banco não guarda mais o endereço do porteiro na conta de {string}', async ({ mem }, apelido) => {
+  await expect.poll(async () => { const d = await banco.lerDoc(`users/${mem.pessoas[apelido].uid}/config/banco`); return d ? JSON.stringify(d) : ''; }).not.toContain('porteiro.exemplo');
+});

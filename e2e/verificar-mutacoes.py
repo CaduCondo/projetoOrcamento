@@ -39,6 +39,10 @@ MUTACOES = [
     ('src/css/theme.css', '.right .btn.sm{min-height:40px;', '.right .btn.sm{min-height:30px;', 'botões são fáceis de tocar'),
     ('src/css/theme.css', '  table.mes{table-layout:fixed}\n', '  table.mes{table-layout:fixed}\n  main{min-width:600px}\n', 'cabe na largura de um celular'),
     ('src/js/70-events.js', 'l.hidden=!abrir;', 'l.hidden=false;', 'O menu fecha com Esc'),
+    # Apagar meus dados da nuvem (#126)
+    ('src/js/70-events.js', "await backend.store.deleteAll()}", "await 0}", 'nuvem:Apagar todos os meus dados do banco'),
+    ('src/js/70-events.js', "if(v!=='APAGAR')return v&&avisar('Nada foi apagado: era preciso digitar APAGAR.');\n  try{await backend.flush()", "try{await backend.flush()", 'nuvem:Sem digitar APAGAR nada'),
+    ('src/js/55-view-settings.js', "storesInCloud(profile||defaultProfile())&&!readOnly?`<div class=\"panel\" id=\"wipep\"", "!readOnly?`<div class=\"panel\" id=\"wipep\"", 'nuvem:O botão de apagar a nuvem só aparece'),
     # Feedback (#97)
     ('src/js/41-ui-shell.js', '<span class="mt">Feedback<small>', '<span class="mt">Opinião<small>', 'abre com Meu cadastro, Feedback'),
     ('src/js/41-ui-shell.js', "role=\"menuitem\" data-feedback>", "role=\"menuitem\" data-feedbackx>", 'Enviar feedback e o dono lê'),

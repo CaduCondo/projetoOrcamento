@@ -48,6 +48,7 @@ Convenção: **RN-xx** = regra de negócio (para citar em issues e testes).
 - **RN-35 Cadastro (perfil):** escolher ou tirar a foto **não** apaga o que já foi digitado e ainda não salvo (nome, nascimento, profissão).
 - **RN-35b Cadastro (perfil):** nome, nascimento, profissão, foto (reduzida antes de salvar), troca de senha; quem só criou usuário e senha é lembrado **até 3 vezes**.
 - **RN-36 Dados pessoais fora do repositório:** planilhas, backups e dados reais **nunca** vão para o GitHub (público); exemplos e testes usam dados inventados.
+- **RN-47 — Apagar meus dados da nuvem.** Quem guarda os dados na nuvem (não "só no aparelho") pode, em Ajustes, apagar **tudo o que é dele** no banco (lançamentos, categorias, automações e o endereço do porteiro). Vale também em produção. Antes a janela oferece baixar um backup; para confirmar é preciso digitar APAGAR (outra coisa não apaga nada). Só atinge a própria conta; a conta (e-mail/senha) continua. Quem usa arquivo no aparelho não vê o botão. (#126)
 
 ## 5. Telas e uso
 - **RN-40 Celular em primeiro lugar:** nenhuma tela passa da largura do celular (375 px) e todo botão visível tem pelo menos 40 px de altura. (§5.25)
