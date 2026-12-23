@@ -446,3 +446,18 @@ Pedido do dono: "gerenciar prod, develop e localhost com URLs fixas". Decisão: 
 **Issues e ordem (por risco e dependência):** #137 dados antigos sem perda (P0, base de tudo) → #133 juntar por registro → #134 hora do servidor → #135 aparelho E nuvem com fila → #136 conflitos → #138 envio com o app fechado (P3, adiado).
 **Limite de plataforma (honesto):** enviar com o app **fechado** depende do navegador: só Android/Chrome com o app instalado (Background Sync); no iPhone/Safari não existe, sobe na próxima abertura. Isso fica na #138 e **não** foi feito neste ciclo: precisa rodar o login do Firebase dentro do service worker.
 **Regras:** RN-47 a RN-50. **Testes:** `tests/sync.test.js` (14), 6 em `tests/smoke-cloud.test.js`, 2 cenários em `e2e/nuvem/features/06-sincronizacao.feature` e 4 mutações `nuvem:` provadas.
+
+## Envio com o app fechado e APK Android (23/12/2026)
+**Pedido do dono:** abrir as issues de "enviar alterações pendentes com o app fechado" (#138, só Android) e do APK Android (casca Capacitor sobre o sistema web, sem lojas). O `.ipa` fica de fora (conta Apple paga). Regra nova: ao subir tudo, apagar o que não será mais usado, como branches já mescladas (CLAUDE.md §0.1).
+**Issues e ordem (risco, dificuldade, dependência):** #141 limpeza de branches (P1, trivial) → #142 viabilidade do envio com app fechado (P2, só pesquisa, decide se a #143 vale a pena) → #144 casca Capacitor (P2) → #145 CI gera o `.apk` (P2, depende da #144) → #146 guia de instalação (P3) → #143 implementação do envio em segundo plano (P3, **depende do resultado da #142**).
+
+### Viabilidade do envio com o app fechado (#142, base da #138/#143)
+- **Como funcionaria:** o service worker recebe o evento `sync` (Background Sync) quando a internet volta, mesmo sem o app aberto, só em Android/Chrome com o app instalado.
+- **Obstáculo 1, os dados:** a fila e a cópia do aparelho ficam em `localStorage` (`33-device-store.js`/`32-backend-cloud.js`), que o service worker **não enxerga**. Seria preciso mover a fila para IndexedDB.
+- **Obstáculo 2, o login:** o service worker não tem o login do Firebase. O token dura 1 hora; para gravar com o app fechado seria preciso guardar o **refresh token** em IndexedDB e chamar a API REST do Firestore. É uma credencial de longa duração guardada fora do fluxo normal do SDK: aumenta o risco se o aparelho for roubado/infectado, e um erro na regra de quem escreve onde quebraria a segurança por pessoa (RN-47 a RN-50).
+- **Ganho:** só o caso "ficou sem internet, alterou, fechou o app e a internet voltou antes de abrir de novo". No dia a dia o app reabre e sobe a fila na hora (já feito). iPhone/Safari não tem Background Sync.
+- **Recomendação:** **não implementar agora**. Custo e risco altos (mover a fila, credencial no service worker, novo caminho de escrita a testar) para um ganho pequeno. #143 fica em `backlog`/P3 e só volta se o dono sentir falta; o plano acima já serve de ponto de partida.
+
+### APK Android (#144, #145, #146)
+- **Decisão:** a casca embrulha o **mesmo** site montado por `build.py` (nada duplicado). Assinado com chave de teste, distribuído por `/apk/` no GitHub Pages (sem login, sem e-mail novo, R$ 0). Versões: `prod` e `dev` (esta instala ao lado, com outro nome).
+- **Limites (honestos):** atualizar exige instalar de novo (chave de teste muda); login com Google no app pode não funcionar. Detalhes em [APK-ANDROID.md](APK-ANDROID.md).

@@ -53,6 +53,7 @@ Faça uma vez só: instale o [Python](https://www.python.org/downloads/) (marque
 Se mudou algum arquivo em `src/`, repita o passo 3 (primeiro comando) e recarregue a página. Os dados do localhost ficam só no seu navegador e não aparecem em teste nem em produção.
 
 Para desenvolver, testar e publicar: veja [docs/DESENVOLVIMENTO.md](docs/DESENVOLVIMENTO.md).
+Quer o app no celular Android (arquivo .apk, sem loja)? Veja [docs/APK-ANDROID.md](docs/APK-ANDROID.md).
 
 ```bash
 npm install        # uma vez

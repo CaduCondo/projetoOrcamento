@@ -194,9 +194,55 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
+  apk:
+    # APK Android (casca Capacitor sobre o MESMO site, sem loja; issue #145). Roda ao lado dos testes e NUNCA barra a publicação:
+    # se falhar, o site sai igual e o APK antigo simplesmente não é atualizado (continue-on-error).
+    name: APK Android (${{ matrix.env }})
+    needs: [smoke]
+    if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/develop')
+    continue-on-error: true
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { env: prod, ref: main }
+          - { env: dev, ref: develop }
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ matrix.ref }}
+      - id: tem
+        run: '[ -f app-android/montar-apk.sh ] && echo "sim=true" >> "$GITHUB_OUTPUT" || echo "sim=false" >> "$GITHUB_OUTPUT"'   # a main só ganha a casca depois do 1º merge
+      - if: steps.tem.outputs.sim == 'true'
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - if: steps.tem.outputs.sim == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - if: steps.tem.outputs.sim == 'true'
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - if: steps.tem.outputs.sim == 'true'
+        uses: gradle/actions/setup-gradle@v4
+      - if: steps.tem.outputs.sim == 'true'
+        name: Montar o .apk
+        run: BUILD_SHA=$(git rev-parse HEAD) app-android/montar-apk.sh ${{ matrix.env }} meu-orcamento-${{ matrix.env }}.apk
+      - if: steps.tem.outputs.sim == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: apk-${{ matrix.env }}
+          path: meu-orcamento-${{ matrix.env }}.apk
+          retention-days: 7
+
   publicar:
     name: Publicar site
-    needs: [testes, e2e, e2e-nuvem]
+    needs: [testes, e2e, e2e-nuvem, apk]
     if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/develop')
     runs-on: ubuntu-latest
     permissions:
@@ -234,6 +280,11 @@ jobs:
         with:
           name: e2e-smoke-relatorio
           path: relatorio-baixado-smoke
+      - uses: actions/download-artifact@v8          # APKs (se o job do APK falhar, o site sai sem eles)
+        continue-on-error: true
+        with:
+          pattern: apk-*
+          path: apk-baixado
       - name: Trazer o último relatório do outro ambiente (para os dois relatórios ficarem sempre abertos)
         continue-on-error: true                     # se não houver (ou expirou), o outro relatório fica de fora desta vez
         env:
@@ -258,6 +309,8 @@ jobs:
           if [ -d relatorio-outro/e2e-smoke-relatorio/playwright-report-smoke ]; then cp -r relatorio-outro/e2e-smoke-relatorio/playwright-report-smoke "_site/relatorio/$outro-smoke"; fi
           if [ -d relatorio-outro/e2e-relatorio/playwright-report ]; then cp -r relatorio-outro/e2e-relatorio/playwright-report "_site/relatorio/$outro"; fi
           if [ -d relatorio-outro/e2e-nuvem-relatorio/playwright-report-nuvem ]; then cp -r relatorio-outro/e2e-nuvem-relatorio/playwright-report-nuvem "_site/relatorio/$outro-nuvem"; fi
+          mkdir -p _site/apk
+          for e in prod dev; do [ -f "apk-baixado/apk-$e/meu-orcamento-$e.apk" ] && cp "apk-baixado/apk-$e/meu-orcamento-$e.apk" _site/apk/ || true; done
           touch _site/.nojekyll
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v5
