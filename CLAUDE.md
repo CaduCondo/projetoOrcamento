@@ -20,6 +20,11 @@ Repositório (público): https://github.com/CaduCondo/projetoOrcamento · pasta 
 - **Relatório final** (por issue ou por lote): em português simples, com o padrão do e-mail do CI (resultado, o que mudou para o usuário, testes, evidências, commits) **e um comparativo de performance** (tempo do CI e dos testes contra a rodada anterior, tamanho do pacote, se algo ficou mais lento ou mais rápido).
 - **CI: só 1 e-mail por ciclo**, no fim, de aprovação ou de reprovação (um por execução de DEV/PROD, só da última rodada; nunca de PR). Não criar outro aviso. Vercel **não** envia relatório (este projeto não usa Vercel).
 
+### 0.1 Regra do dono (23/12/2026): limpar o que não será mais usado
+- **Sempre** que subir tudo o que tem que subir (develop e produção no ar), ir **apagando o que não será mais usado**, principalmente **branches já mescladas** (`gh api -X DELETE repos/CaduCondo/projetoOrcamento/git/refs/heads/<nome>`; antes conferir que nada novo existe nela, por exemplo com `gh api repos/CaduCondo/projetoOrcamento/compare/main...<nome>` e PR já mesclado).
+- **Nunca apagar** `main` nem `develop`. `ci-historico` só se o Cadu pedir. Branches `claude/...` de sessões antigas: apagar quando o trabalho já está na `main`.
+- Se não houver permissão para apagar alguma, **dizer qual sobrou** no relatório final.
+
 ### 1. Toda ideia, melhoria ou bug vira uma issue no quadro (Kanban) do GitHub
 Antes de escrever código, **registrar** o pedido: https://github.com/CaduCondo/projetoOrcamento/issues (regras completas em `docs/KANBAN.md`).
 
