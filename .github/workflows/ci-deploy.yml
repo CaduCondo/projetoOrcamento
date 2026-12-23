@@ -310,7 +310,8 @@ jobs:
           if [ -d relatorio-outro/e2e-relatorio/playwright-report ]; then cp -r relatorio-outro/e2e-relatorio/playwright-report "_site/relatorio/$outro"; fi
           if [ -d relatorio-outro/e2e-nuvem-relatorio/playwright-report-nuvem ]; then cp -r relatorio-outro/e2e-nuvem-relatorio/playwright-report-nuvem "_site/relatorio/$outro-nuvem"; fi
           mkdir -p _site/apk
-          for e in prod dev; do [ -f "apk-baixado/apk-$e/meu-orcamento-$e.apk" ] && cp "apk-baixado/apk-$e/meu-orcamento-$e.apk" _site/apk/ || true; done
+          find apk-baixado -name 'meu-orcamento-*.apk' -exec cp {} _site/apk/ \; 2>/dev/null || true   # acha o arquivo esteja a pasta achatada ou não
+          ls -l _site/apk
           touch _site/.nojekyll
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v5
