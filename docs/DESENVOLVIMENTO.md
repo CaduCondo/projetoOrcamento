@@ -24,7 +24,7 @@ Contas de um ambiente não existem no outro (é preciso criar a conta nos dois).
 ## Testes (dois grupos; os dois precisam passar para o site ser publicado)
 | | O que é | Como rodar | Onde ficam |
 |---|---|---|---|
-| **Lógica e telas simuladas** | `npm test` (Node + jsdom): regras de dinheiro, importação, telas num navegador simulado. Mais de 150 testes, rápidos | `npm test` | `tests/` |
+| **Lógica e telas simuladas** | `npm test` (Node + jsdom): regras de dinheiro, importação, telas num navegador simulado. Quase 300 testes, rápidos | `npm test` | `tests/` |
 | **Regras de segurança do banco** | emulador do Firebase | `npm run test:rules` | `tests/rules/` |
 | **Ponta a ponta (E2E)** | abre o app **de verdade num Chrome** (Playwright), clica e digita como uma pessoa e confere o resultado final. Cenários em **português (Gherkin/BDD)** | `npm run e2e` e depois `npm run e2e:ver` | `e2e/features` (cenários) · `e2e/steps` (passos) · `e2e/support` |
 
