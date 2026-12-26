@@ -125,7 +125,7 @@ No topo, clique no seu **nome/foto** → **Onde guardar meus dados**:
 - Abriu o app em **outro aparelho** e escolheu "arquivo"? Aparece o aviso "não encontramos seus dados neste aparelho": vá em **Ajustes → 📥 Importar arquivo** e escolha o arquivo.
 
 ## 10c. Conferir a segurança do banco
-`npm run test:rules` roda 8 testes das regras no emulador oficial do Firebase (precisa de Java; leva ~10 s): ninguém lê dados de outra pessoa, o administrador só lê,
+`npm run test:rules` roda 11 testes das regras no emulador oficial do Firebase (precisa de Java; leva ~10 s): ninguém lê dados de outra pessoa, o administrador só lê,
 ninguém vira administrador pelo site. A publicação automática também roda esses testes.
 
 ## 11. Kanban e issues no GitHub
